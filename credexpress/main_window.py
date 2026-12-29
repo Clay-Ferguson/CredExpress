@@ -199,6 +199,10 @@ class MainWindow(QMainWindow):
             messages.warning(self, f"Can't edit — {APP_NAME}", problem)
             return
         self._screens.setCurrentWidget(self._edit_page)
+        # Only now, because scrolling to it needs the editor at its real size.
+        entry = self._search_page.selected()
+        if entry is not None and entry.service:
+            self._edit_page.find_service(entry.service, entry.line)
 
     def _confirm_editing(self) -> bool:
         """One last chance after a click on Edit by mistake, perhaps while the screen is

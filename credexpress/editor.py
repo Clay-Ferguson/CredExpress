@@ -161,6 +161,15 @@ class SecretEdit(QPlainTextEdit):
         cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
         self.setTextCursor(cursor)
 
+    def go_to_line(self, line: int) -> None:
+        """Put the cursor at the start of a line, counted from 1. If there is no such
+        line, at the start of the text."""
+        document = self.document()
+        assert document is not None
+        # An invalid block, for a line that doesn't exist, has position 0.
+        start = document.findBlockByNumber(line - 1).position()
+        self.select(start, start)
+
     def mark(self, places: Sequence[tuple[int, int]]) -> None:
         look = QTextCharFormat()
         look.setBackground(MATCH_BACKGROUND)

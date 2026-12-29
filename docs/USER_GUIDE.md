@@ -84,6 +84,8 @@ If you see a message such as "Line 4 couldn't be read", that line starts with `>
 
 Click **Edit**. The editor **shows every password in the file**, so CredExpress first asks **Display and Edit All Passwords now?** Click **Yes** to go ahead. If you clicked **Edit** by mistake, or you're sharing your screen, click **No** or press **Enter**, and nothing is shown.
 
+The editor opens at the entry that's selected in the list. Its service name is already in the **Find** bar, so to change an entry, click it in the list first and then click **Edit**. To search for something else, just start typing.
+
 ![The Edit screen: the whole file as text, with the Find bar above it](img/credexpress-edit.png)
 
 Each entry is one line:

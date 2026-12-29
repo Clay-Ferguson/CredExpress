@@ -210,6 +210,20 @@ class EditPage(QWidget):
         self._find.setFocus()
         self._find.selectAll()
 
+    def find_service(self, service: str, line: int) -> None:
+        """Search for the entry that was selected in the list, as if typed in Find.
+
+        Starting from its line finds that very entry, and not an earlier one with a
+        similar name. If the file has changed since, it is still the nearest match.
+
+        The focus goes to Find, because the match is selected in the text, where a stray
+        key press would replace it.
+        """
+        self._edit.go_to_line(line)
+        self._find.setText(service)
+        self._find.setFocus()
+        self._find.selectAll()
+
     def _mark_matches(self) -> None:
         self._matches = self._edit.find_all(self._find.text())
         self._edit.mark(self._matches)

@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QApplication, QLabel
 
 from credexpress import main_window, messages, store
 from credexpress.config import Settings
+from credexpress.entries import parse
 from credexpress.main_window import MainWindow
 
 from .helpers import PASSWORD, SECRET, TEXT
@@ -140,6 +141,89 @@ class Opening(Editing):
         self.assertNotIn("FAKE", problem)
         self.assertIs(self.shown(), self.search)
         self.assert_nothing_kept()
+
+
+class OpeningAtTheSelectedEntry(Editing):
+    def reopen(self, row, text=None):
+        """Select a row of the list and press Edit, with `text` as the file if given."""
+        self.page._cancel()
+        if text is not None:
+            self.search.load(parse(text))
+            self.write(text)
+        self.search._list.setCurrentItem(self.search._list.topLevelItem(row))
+        self.open()
+
+    def found(self):
+        cursor = self.edit.textCursor()
+        return cursor.blockNumber() + 1, cursor.selectedText(), self.page._count.text()
+
+    def test_its_service_is_searched_for(self):
+        self.reopen(2)
+        self.assertEqual(self.page._find.text(), "GitHub")
+        self.assertEqual(self.found(), (4, "GitHub", "1 of 1"))
+        self.assertEqual(len(self.edit.extraSelections()), 1)
+
+    def test_that_very_entry_and_not_an_earlier_match(self):
+        self.reopen(1, "# Bank\n>My Bank, a, FAKE1\n>Bank, b, FAKE2\n>Bank, c, FAKE3\n")
+        self.assertEqual(self.found(), (3, "Bank", "3 of 4"))
+        self.reopen(2)
+        self.assertEqual(self.found(), (4, "Bank", "4 of 4"))
+
+    def test_it_is_scrolled_into_view(self):
+        text = "".join(f">Service {n:03}, user, FAKE{n}\n" for n in range(300))
+        for row in (299, 150, 0):
+            with self.subTest(row=row):
+                self.reopen(row, text)
+                self.assertEqual(self.found(), (row + 1, f"Service {row:03}", "1 of 1"))
+                viewport = self.edit.viewport()
+                assert viewport is not None
+                self.assertTrue(viewport.rect().contains(self.edit.cursorRect()))
+
+    def test_it_is_in_view_the_very_first_time_too(self):
+        # Before the editor has been shown once, it doesn't have its real size.
+        self.write("".join(f">Service {n:03}, user, FAKE{n}\n" for n in range(300)))
+        self.assertTrue(self.window.close())
+        self.window = MainWindow(Settings(self.dir, True))
+        self.addCleanup(self.window.deleteLater)
+        self.addCleanup(self.window._edit_lock.release)
+        self.window.show()
+        self.unlock_page, self.search = self.window._unlock_page, self.window._search_page
+        self.page, self.edit = self.window._edit_page, self.window._edit_page._edit
+        self.unlock()
+        self.search._list.setCurrentItem(self.search._list.topLevelItem(200))
+        self.open()
+        self.assertEqual(self.found(), (201, "Service 200", "1 of 1"))
+        viewport = self.edit.viewport()
+        assert viewport is not None
+        self.assertTrue(viewport.rect().contains(self.edit.cursorRect()))
+
+    def test_a_stray_key_does_not_change_the_text(self):
+        self.reopen(2)
+        self.assertIs(self.window.focusWidget(), self.page._find)
+        QTest.keyClicks(self.window.focusWidget(), "mail")
+        self.assertEqual(self.page._find.text(), "mail")
+        self.assertFalse(self.page.has_changes())
+
+    def test_a_file_that_has_changed_since(self):
+        for text, expected in (
+            ("# one\n>GitHub, bob, FAKE\n", (2, "GitHub", "1 of 1")),
+            ("# none\n", (1, "", "Not found")),
+        ):
+            with self.subTest(text=text):
+                self.page._cancel()
+                self.search.load(parse(TEXT))
+                self.search._list.setCurrentItem(self.search._list.topLevelItem(2))
+                self.write(text)
+                self.open()
+                self.assertEqual(self.found(), expected)
+
+    def test_nothing_to_search_for(self):
+        for text in ("# no entries\n", "\n>, no service name, FAKE\n"):
+            with self.subTest(text=text):
+                self.reopen(0, text)
+                self.assertEqual(self.page._find.text(), "")
+                self.assertEqual(self.found(), (1, "", ""))
+                self.assertIs(self.window.focusWidget(), self.edit)
 
 
 class Saving(Editing):
@@ -351,6 +435,8 @@ class Locking(Editing):
 class Finding(Editing):
     def setUp(self):
         super().setUp()
+        # Opening the editor has searched for the selected entry.
+        self.page._find.setText("")
         self.edit.load("bank one\nBANK two\nx bank\n")
         self.edit.setFocus()
 

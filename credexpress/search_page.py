@@ -147,24 +147,24 @@ class SearchPage(QWidget):
             self._list.setCurrentItem(self._list.topLevelItem(0))
         self._update_buttons()
 
-    def _selected(self) -> Entry | None:
+    def selected(self) -> Entry | None:
         row = self._list.indexOfTopLevelItem(self._list.currentItem())
         return self._shown[row] if 0 <= row < len(self._shown) else None
 
     def _update_buttons(self) -> None:
-        entry = self._selected()
+        entry = self.selected()
         self._password_button.setEnabled(entry is not None)
         self._username_button.setEnabled(entry is not None and bool(entry.username))
 
     # -- copying -----------------------------------------------------------
 
     def _copy_username(self) -> None:
-        entry = self._selected()
+        entry = self.selected()
         if entry is not None and entry.username:
             self._copy(entry.username, f"Username for {entry.name}")
 
     def _copy_password(self) -> None:
-        entry = self._selected()
+        entry = self.selected()
         if entry is not None:
             self._copy(entry.password, f"Password for {entry.name}")
 

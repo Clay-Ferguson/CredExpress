@@ -3,7 +3,7 @@
 A personal password manager for one user on Linux. All your credentials live in one GPG-encrypted text file, `creds.md.gpg`, in a folder you choose. CredExpress does two things with it:
 
 1. **Find and copy.** Search by service name, then copy the username or password. The password is never shown, and it can only be pasted for 20 seconds.
-2. **Edit.** Open the whole file as plain text, change it, and save it encrypted again.
+2. **Edit.** Open the whole file as plain text, at the entry selected in the list, change it, and save it encrypted again.
 
 Decrypted text exists only in the app's memory. It is never written to disk, not even to a temporary file, and the only program it is handed to is `gpg`. The file stays an ordinary GPG file, so `gpg -d` can always open it without CredExpress.
 
