@@ -1,0 +1,59 @@
+"""Keeping what the app holds out of core dumps and away from other programs. No Qt."""
+
+from __future__ import annotations
+
+import ctypes
+import os
+import resource
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+PR_SET_DUMPABLE = 4
+
+
+def disable_core_dumps() -> None:
+    """A crash must not write the app's memory, passwords included, to disk.
+
+    Not enough by itself. Where crashes go to a program, as on Ubuntu, Linux ignores
+    this limit. What stops those is set_memory_readable(False).
+    """
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+
+def leave_accessibility_service() -> None:
+    """Keep the app's windows off the desktop's accessibility service. Call this before
+    QApplication exists.
+
+    Any of the user's programs can turn that service on and read the text in every
+    window through it. That includes the editor, with every password in the file, so
+    protecting the app's memory would mean little. The cost is that screen readers
+    can't read the app either. Qt and GTK both take the service's address from this
+    variable, and there is nothing at this one.
+    """
+    os.environ["AT_SPI_BUS_ADDRESS"] = "unix:path=/nonexistent/accessibility-off"
+
+
+def set_memory_readable(readable: bool) -> None:
+    """Whether the user's other programs may read this process's memory.
+
+    Raises OSError if the kernel refuses.
+    """
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(PR_SET_DUMPABLE, int(readable), 0, 0, 0) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code))
+
+
+@contextmanager
+def memory_readable() -> Iterator[None]:
+    """Lift the protection for as long as Settings is open, and only then.
+
+    The desktop portal provides the folder chooser, and it refuses requests from a
+    process whose /proc entry it can't read. Only for use before any password has been
+    typed: freed memory can still hold secrets long after the app has dropped them.
+    """
+    set_memory_readable(True)
+    try:
+        yield
+    finally:
+        set_memory_readable(False)

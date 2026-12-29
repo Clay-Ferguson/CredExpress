@@ -1,0 +1,144 @@
+# Notes to AI Agents
+
+## What this is
+
+CredExpress is a PyQt6 desktop password manager for one user on Linux. All credentials live in one GPG-encrypted text file, `creds.md.gpg`, in a data folder the user chooses. The app finds an entry and copies its password without showing it, and it edits the file as plain text.
+
+**The central idea: decrypted text exists only in the app's own memory.** It is never a file, not even a temporary one, and it is never handed to another program except `gpg`. Judge every change against that.
+
+There is one window with three screens (Unlock, Search, Edit). It follows the sibling app `../Postit` in structure, styling and packaging, and shares the `../windowchrome` library with it.
+
+The modules are heavily commented, and the comments record *why*. Many lines that look like needless complication were put there after a test showed the simple version leaking a password. Read the comments at a site, and [Security rules](#security-rules) below, before "simplifying" anything. See `README.md` for the file format and the saving steps, and `docs/USER_GUIDE.md` for end-user documentation.
+
+## Rules for working here
+
+- **Never open the user's real credentials,** and don't look for the real data folder. `~/.config/credexpress/credexpress-config.yaml` may point at it. Use fake data in a temporary folder, with `HOME` and `GNUPGHOME` pointing at temporary folders too. The test suite does this by itself.
+- **The app and its docs must keep saying that real credentials are only for the installed package.** The installed files belong to root. This checkout can be changed by anything running as the user, and by anything in a VM that shares the folder, which would then control the program that takes the master password.
+- **Add no dependency without asking the user first.** The set is PyQt6, PyYAML, windowchrome and the `gpg` program. A new one would also need a Debian package, and an entry in `Depends:` in `packaging/build-deb.sh`.
+- **Don't edit `../Postit` or `../windowchrome` from here.** Other apps use them.
+- **Don't use git,** and don't commit or offer to. Only the human developer does that.
+- `sudo` is never used by the app. Only installing the package needs it, and the user runs that.
+
+## Running
+
+```bash
+./start.sh
+./test.sh      # or ./test.sh tests.test_store
+./lint.sh
+```
+
+`start.sh` runs through `uv`; `pyproject.toml` sets `package = false`, so there is no install step and edits are live. Postit has no tests on purpose. This has them because a mistake here can leak or lose passwords. Both `./test.sh` and `./lint.sh` must stay clean, and a security fix gets a test that fails without it.
+
+The code has to run on two versions of everything: Python 3.12 and PyQt6 6.11 from `uv.lock` here, and the distribution's own when installed (Python 3.14 and PyQt6 6.10 on Ubuntu 26.04).
+
+## Layout
+
+The app is in `credexpress/`. The modules marked "no Qt" must stay free of Qt imports, so that they can be tested without a display.
+
+- `gpg.py` (no Qt): runs `/usr/bin/gpg`, always by that path. `decrypt()`, `encrypt()`, and one exception per outcome.
+- `entries.py` (no Qt): `parse()` turns the text into entries and the numbers of unreadable lines. `Entry` hides its password when printed.
+- `store.py` (no Qt): `load()`, `create()`, `save()` with its backup, and `EditLock`, which allows one editor at a time. The kernel drops that lock when the process ends, so a crash can't leave it stuck.
+- `config.py` (no Qt): the YAML config. `problem()` is the single validity rule, shared by the startup check and the Settings dialog's Save button. Never holds a secret.
+- `hardening.py` (no Qt): core dumps, memory access, the accessibility service.
+- `clipboard.py`: `SecretText`, which answers each paste request itself, and `SecretClipboard`, which counts down and withdraws it.
+- `input_method.py`: what fields tell the desktop's input method, which is nothing.
+- `idle.py`: `IdleWatch`, 5 minutes without input to the app.
+- `main_window.py`: the window, moving between screens, locking, and opening Settings.
+- `unlock_page.py`, `search_page.py`, `edit_page.py`: the screens.
+- `editor.py`: `SecretEdit` (the text area) and `FindField`.
+- `password_dialog.py`: `password_field()`, which every password field must be made with, `NewPasswordDialog` and `OpenEditorDialog`.
+- `settings_dialog.py`, `messages.py`, `style.py`: as in Postit.
+- `__main__.py`: startup, in an order that matters (rule 4), and the exception hooks.
+
+Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `icons/`), and `docs/` (not shipped). Tool settings live in `ruff.toml` and `pyrightconfig.json`, so `pyproject.toml` stays the runtime dependency list.
+
+## Security rules
+
+**Secrets** means the master password, the decrypted text, and any password from it. "Tested" means that the failure described was actually seen, on Ubuntu 26.04 with GNOME 50.1 on Wayland and gpg 2.4.8.
+
+1. **Secrets never go into a file, a command line, an environment variable, a log, stdout or stderr.** When the app is started from its icon, stderr can end up in the system journal on disk.
+
+2. **Error reports never contain an exception's message.** A message can quote the data that caused it. `describe()` in `__main__.py` gives only the type, file names and line numbers. Where an exception is replaced by a safe one, it is raised `from None`, because the original may hold the decrypted text.
+
+3. **All of `gpg`'s channels are sockets, never pipes,** and that includes stdin and stdout. Any program of the same user can open another program's pipes as `/proc/<pid>/fd/<n>`. The app is protected against that, but `gpg` can't be. With pipes, a small script read the master password at every unlock (tested). Linux doesn't let sockets be opened that way. So no `subprocess.run(input=…)`, `capture_output` or `PIPE` here.
+
+4. **The app's memory is closed to other programs,** with `prctl(PR_SET_DUMPABLE, 0)`. This also stops crashes from being saved: `RLIMIT_CORE` is set to 0 too, but Linux ignores it where crashes are piped to a program, as on Ubuntu (tested).
+   - While it is on, the desktop portal refuses requests from the app (tested), and the portal provides GNOME's folder chooser. So `main()` turns it on after `QApplication` exists and startup Settings is done, and before the first password prompt.
+   - Settings lifts it while open, **but only if no password has been typed since the app started** (`UnlockPage.password_seen`). Python and Qt don't erase what they free: the whole decrypted text was still in memory after locking, and a crash with Settings open passed it to Ubuntu's crash reporter (tested). After that point, Settings uses Qt's own folder chooser instead.
+
+5. **The app stays off the accessibility service.** `AT_SPI_BUS_ADDRESS` is set to an address that doesn't exist, before `QApplication`. Otherwise any of the user's programs can turn that service on and read every password in the open editor (tested). The cost is that screen readers can't read the app. The user knows this.
+
+6. **Fields that hold secrets tell the input method nothing.** Qt otherwise sends the focused field's contents to GNOME Shell and IBus: the whole master password, and the editor's current line (tested). `ImhSensitiveData` doesn't prevent it. So `password_field()`, `SecretEdit` and `FindField` override `inputMethodQuery()` with the answers in `input_method.py`. Any new field that can hold a secret needs the same.
+
+7. **Never put a secret on the clipboard as ordinary text, and don't rely on `clear()`.** GNOME saves its own copy the moment something is copied. When the app then clears the clipboard, quits or crashes, GNOME offers that copy again, so clearing brings the password *back*. Setting empty text fails the same way (tested). `SecretText` keeps the text in the app and answers each request:
+   - Nothing while any window of the app has focus, or in the first half second. That is when GNOME asks for its copy, so the copy it saves is empty. A real paste happens after focus has moved.
+   - The text until 20 seconds after copying, then nothing. Withdrawing only drops the app's own text and never touches the clipboard, so it can't wipe something copied elsewhere.
+   - Don't base anything on `ownsClipboard()`. It stayed true after another app had copied something (tested).
+
+8. **`gpg` must not remember the master password.** `--no-symkey-cache` stops it from handing the password to `gpg-agent`, which outlives the app. `S2K_COUNT` must always be given, because without it `gpg` starts `gpg-agent` to ask for one.
+
+9. **Success from `gpg` needs both exit code 0 and `DECRYPTION_OKAY`.** For an altered file, `gpg` writes the decrypted text to stdout and fails afterwards, so output alone proves nothing. For a file that was packed but never encrypted, it exits with 0 (both tested).
+
+10. **The installed launcher turns swap off** for the app with `systemd-run … MemorySwapMax=0`, and still starts where that isn't possible. It runs `python3 -I`, so that nothing in the user's environment or home folder can replace a module.
+
+11. **The clocks use `CLOCK_BOOTTIME`,** which keeps counting while the computer sleeps. The idle lock checks the time *before* counting an event as activity. Otherwise the key press that wakes the computer would restart the clock.
+
+12. No network access, notifications, recent-file lists or saved searches.
+
+Known limits, which the docs state and should go on stating: root can read the memory; the desktop sees every key typed; a program running as the user can imitate the app; Python can't reliably erase memory; hibernation writes memory to disk; clipboard history tools and some apps keep what was pasted; screen readers don't work.
+
+## Never losing or changing a password
+
+- **Plain `gpg -d` must always open what the app writes,** and the app must open files made with plain `gpg -c`.
+- **What is copied is exactly what is written.** No quoting, no escaping, and only spaces and tabs are trimmed. `strip()` and `splitlines()` are deliberately not used in `entries.py`, because they also act on characters that can be part of a password.
+- **Never use `toPlainText()` on the editor.** It turns non-breaking spaces into ordinary ones. `SecretEdit.text()` uses `toRawText()`. After loading, the text is read back and compared, and the file isn't opened for editing if it differs.
+- **CRLF to LF is the only change ever made to the text.** Anything that isn't valid UTF-8 is refused, not repaired.
+- **The order of steps in `store.save()` matters.** Compare with the file on disk, encrypt, decrypt again and compare, write a temporary file (encrypted, mode 0600), back up, compare with the disk again, replace. A failure at any point leaves the original in place. Unlike Postit's notes, this must stay atomic.
+- **Backups are never overwritten or deleted,** and permissions are never changed on anything the app didn't create.
+- **In the editor, pasting the app's own copy bypasses the clipboard rules** (`inside_text()`), and keeps working after 20 seconds. Outside requests are refused while the editor has focus, so text that was cut would otherwise be lost.
+- **Text can't be dragged out of the editor.** Qt deletes dragged text once it is dropped, even if the other app was given nothing.
+- **Locking with unsaved edits keeps them,** along with the master password, in a document that is taken out of the widget. Everything else is dropped.
+
+## Things that will bite you
+
+- **Read `../windowchrome/README.md` §13 (frames) and §9 (scroll bars) before touching either.** Every window goes through `apply_frame()` once, before it is first shown. Never call `setContentsMargins()` on a framed window, only on its layout. Use the default `FrameColors()`. Message boxes go through `messages.py`, never the static `QMessageBox` functions, which can't be framed.
+- **The main window is a plain `QWidget`,** not a `QDialog` as in Postit. Escape closes a `QDialog`, which here could throw away edits.
+- **Call `setDefault(True)` on a dialog's button only after the button is inside the dialog.** Any earlier and Qt forgets it, and makes the first button the default. On GNOME that is Cancel, so Enter cancelled the dialog. The offscreen platform orders buttons differently and hides this, which is why `tests/test_dialogs.py` asks for GNOME's order.
+- **Don't set `applicationDisplayName`.** Qt appends it to every window title that isn't exactly it. Each window spells out its own title.
+- **`setDesktopFileName("credexpress")` ties the window to `credexpress.desktop`.** Renaming either one breaks the icon in the dock.
+- **Empty a password field with `setText("")`,** not `clear()`, which keeps the old text in the undo history. `take_text()` does this.
+- **A test that opens a dialog nobody answers would wait for ever.** `tests/__init__.py` prints where it is and gives up after 60 seconds. A test that opens the editor has to release its edit lock, or the next one meets a real "being edited in another window" box.
+
+## Deliberate behavior
+
+- **Passwords are never shown in Search,** and a line that can't be read is reported by number only, since the line may contain a password.
+- **Edit asks for the master password again,** although the app is unlocked, because the editor shows everything.
+- **Settings can only be opened from the Unlock screen,** and not while unsaved edits are waiting behind it.
+- **Locking leaves a copied password pasteable** until its 20 seconds are up. Closing doesn't.
+- **An unencrypted `creds.md` in the data folder is named in a warning,** but never read or deleted.
+- **The list of entries that may contain stray quoting is shown once per data folder,** and recorded as `quoting_checked`.
+- **The data folder is never created on demand.** The folder chooser can create one.
+
+Not in this version: changing the master password, deleting old backups, generating passwords, importing or syncing, and locking when the desktop locks.
+
+## Repeating the security check
+
+Do this after any change to `gpg.py`, `clipboard.py`, `hardening.py`, `input_method.py`, the editor or the launcher. The tests can't see what the desktop does. Use fake data with passwords that are easy to search for.
+
+| Check | How | Expected |
+|---|---|---|
+| Command lines | `strace -f -e trace=execve` through unlock, copy, edit and save | No secret in any argument or variable |
+| Files | `strace -f -e trace=openat,rename`, then search the files' contents | Only encrypted files, the config and the empty lock file |
+| Everything sent | `strace -f -yy -s 300000 -e trace=write,sendto,sendmsg` | Secrets go only to `gpg`'s sockets, and to an app being pasted into |
+| Clipboard | Copy, then wait 20 seconds, close, quit and kill, pasting into a GTK app each time | Nothing to paste |
+| Spying on `gpg` | From another process, open `/proc/<gpg pid>/fd/*` during an unlock | "No such device or address" |
+| Memory | Read `/proc/<pid>/environ` as the same user, on each screen | "Permission denied", except in Settings before any password was typed |
+| Crash | `kill -SEGV` while editing, and with Settings open after an unlock | Nothing readable left, nothing new in `/var/crash` |
+| Password remembered | After quitting, `gpg --batch --pinentry-mode cancel -d` on the file | Fails |
+| Swap | The installed app's `memory.swap.max`, in its cgroup | `0` |
+| Permissions | After saving | `creds.md.gpg` and backups 0600, a new `bak/` 0700 |
+
+- **`strace` can't read a protected process.** It shows every argument as an address, so a search for secrets finds nothing and the check seems to pass. Add `-e inject=prctl:retval=0`, which leaves the protection off.
+- **Search for UTF-16 as well as UTF-8.** Qt holds text as UTF-16.
+- **Have a control.** Before believing that a spy or a search finds nothing, show that it finds something where it should.
+- **Clipboard and input-method checks need a real GNOME session.** An isolated one works: `gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800` inside `dbus-run-session`, with its own `HOME` and `XDG_RUNTIME_DIR`, and with `DBUS_SYSTEM_BUS_ADDRESS` pointing at the private bus so that it doesn't talk to the real system.

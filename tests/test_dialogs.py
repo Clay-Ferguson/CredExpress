@@ -1,0 +1,76 @@
+"""Enter has to press the right button in each dialog.
+
+GNOME puts Cancel first, and Qt makes the first button the default one unless it is
+told otherwise in time. The offscreen platform uses another order, which hides that,
+so these ask for GNOME's.
+"""
+
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QPushButton
+
+from credexpress import config, messages
+from credexpress.config import Settings
+from credexpress.password_dialog import NewPasswordDialog, OpenEditorDialog
+from credexpress.settings_dialog import SettingsDialog
+
+from .helpers import PASSWORD, TEXT, WithDataDir
+from .test_screens import app
+
+
+class EnterKey(WithDataDir):
+    def setUp(self):
+        super().setUp()
+        app.setStyleSheet("QDialogButtonBox { button-layout: 3; }")
+        self.addCleanup(app.setStyleSheet, "")
+
+    def run_dialog(self, dialog, fill):
+        """Show it for real, let `fill` type and name the field Enter is pressed in."""
+        self.addCleanup(dialog.deleteLater)
+        QTimer.singleShot(20, lambda: QTest.keyClick(fill(dialog), Qt.Key.Key_Return))
+        # In case Enter didn't close it.
+        QTimer.singleShot(1500, dialog.reject)
+        return dialog.exec() == dialog.DialogCode.Accepted
+
+    def test_the_order_is_gnomes(self):
+        dialog = NewPasswordDialog()
+        dialog.show()
+        buttons = {b.text().replace("&", ""): b.x() for b in dialog.findChildren(QPushButton)}
+        self.assertLess(buttons["Cancel"], buttons["Create"])
+        dialog.close()
+
+    def test_opening_the_editor(self):
+        def fill(dialog):
+            dialog._field.setText(PASSWORD)
+            return dialog._field
+
+        dialog = OpenEditorDialog(self.dir)
+        self.assertTrue(self.run_dialog(dialog, fill))
+        loaded, password = dialog.take()
+        self.assertEqual((loaded.text, password), (TEXT, PASSWORD))
+
+    def test_new_password(self):
+        def fill(dialog):
+            dialog._first.setText("pw")
+            dialog._second.setText("pw")
+            return dialog._second
+
+        self.assertTrue(self.run_dialog(NewPasswordDialog(), fill))
+
+    def test_settings(self):
+        dialog = SettingsDialog(Settings(self.dir))
+        self.assertTrue(self.run_dialog(dialog, lambda dialog: dialog._folder))
+        self.assertEqual(config.load_settings()[0].data_dir, self.dir)
+
+    def test_listing(self):
+        seen = []
+
+        def press():
+            dialog = QApplication.activeModalWidget()
+            assert dialog is not None
+            QTest.keyClick(dialog, Qt.Key.Key_Return)
+            seen.append(dialog.isVisible())
+
+        QTimer.singleShot(20, press)
+        messages.listing(None, "x", "x", ["a"])
+        self.assertEqual(seen, [False])

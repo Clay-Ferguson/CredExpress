@@ -1,0 +1,161 @@
+"""The Unlock screen: the master password, or creating the file if there is none."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+from . import APP_NAME, store
+from .gpg import DamagedFile, GpgError, password_problem
+from .password_dialog import NewPasswordDialog, password_field, take_text
+from .style import button
+
+
+def _label() -> QLabel:
+    made = QLabel()
+    # The text can include a path, which Qt might otherwise take for markup.
+    made.setTextFormat(Qt.TextFormat.PlainText)
+    made.setWordWrap(True)
+    return made
+
+
+class UnlockPage(QWidget):
+    # The decrypted text, as an `object` so that Qt makes no copy of its own. The
+    # master password is not kept.
+    unlocked = pyqtSignal(object)
+    # The password was right for the edits waiting behind this screen.
+    edits_unlocked = pyqtSignal()
+    settings_requested = pyqtSignal()
+
+    def __init__(self, data_dir: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._data_dir = data_dir
+        self._check_edits: Callable[[str], bool] | None = None
+        # Whether a password has been typed here since the app started, right or wrong.
+        self.password_seen = False
+
+        self._caption = _label()
+        self._field = password_field("Master password")
+        self._field.returnPressed.connect(self._unlock)
+        self._field.textChanged.connect(self._note_password)
+        self._message = _label()
+        self._plain_warning = _label()
+        self._unlock_button = button("Unlock")
+        self._unlock_button.clicked.connect(self._unlock)
+        self._create_button = button("Create it…")
+        self._create_button.clicked.connect(self._create)
+        self._settings_button = button("Settings")
+        self._settings_button.clicked.connect(self.settings_requested)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addWidget(self._settings_button)
+        buttons.addStretch(1)
+        buttons.addWidget(self._create_button)
+        buttons.addWidget(self._unlock_button)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        layout.addWidget(self._plain_warning)
+        layout.addStretch(1)
+        layout.addWidget(self._caption)
+        layout.addWidget(self._field)
+        layout.addWidget(self._message)
+        layout.addStretch(2)
+        layout.addLayout(buttons)
+        self.refresh()
+
+    def _note_password(self, text: str) -> None:
+        self.password_seen = self.password_seen or bool(text)
+
+    def wait_for_edits(self, check: Callable[[str], bool] | None) -> None:
+        """While unsaved edits are locked away, `check` says whether a password is the
+        one they were opened with. None once there are none.
+
+        Checked against that password and not the file, which may have been changed or
+        removed since. Settings stays shut meanwhile, because the edits belong to the
+        folder that is set now.
+        """
+        self._check_edits = check
+        self._settings_button.setEnabled(check is None)
+        self.refresh()
+
+    def refresh(self, data_dir: str | None = None) -> None:
+        """Look at the data folder again, and start over with an empty field."""
+        if data_dir is not None:
+            self._data_dir = data_dir
+        waiting = self._check_edits is not None
+        exists = waiting or store.has_creds(self._data_dir)
+        path = store.creds_path(self._data_dir)
+        if waiting:
+            caption = "Locked with unsaved changes. Enter the master password to go back to them:"
+        elif exists:
+            caption = f"Master password for {path}:"
+        else:
+            caption = f"There is no {path} yet."
+        self._caption.setText(caption)
+        self._field.setText("")
+        self._field.setVisible(exists)
+        self._unlock_button.setVisible(exists)
+        self._create_button.setVisible(not exists)
+        self._message.setText("")
+
+        plain = store.plain_file(self._data_dir)
+        self._plain_warning.setVisible(plain is not None)
+        self._plain_warning.setText(
+            f"Warning: {plain} is not encrypted, so any program can read it. "
+            f"{APP_NAME} has not opened or changed it. Once you are "
+            "sure you don't need it, delete it yourself."
+        )
+        (self._field if exists else self._create_button).setFocus()
+
+    def _unlock(self) -> None:
+        # The file may have come or gone since the page was shown.
+        if self._check_edits is None and not store.has_creds(self._data_dir):
+            self.refresh()
+            return
+        password = take_text(self._field)
+        issue = password_problem(password)
+        if issue:
+            self._message.setText(issue)
+            return
+        if self._check_edits is not None:
+            if self._check_edits(password):
+                self.edits_unlocked.emit()
+            else:
+                self._message.setText("Wrong master password.")
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            text = store.load(self._data_dir, password).text
+        except (GpgError, store.StoreError) as exc:
+            message = str(exc)
+            if isinstance(exc, DamagedFile):
+                message += " If there is a bak folder beside it, that holds earlier versions."
+            self._message.setText(message)
+            self._field.setFocus()
+            return
+        finally:
+            del password
+            QApplication.restoreOverrideCursor()
+        self._message.setText("")
+        self.unlocked.emit(text)
+
+    def _create(self) -> None:
+        self.password_seen = True
+        dialog = NewPasswordDialog(self.window())
+        if dialog.exec() != NewPasswordDialog.DialogCode.Accepted:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            store.create(self._data_dir, dialog.take_password())
+            message = "Created. Enter the new master password to open it."
+        except (GpgError, store.StoreError) as exc:
+            message = str(exc)
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.refresh()
+        self._message.setText(message)

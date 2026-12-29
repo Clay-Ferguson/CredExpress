@@ -1,0 +1,221 @@
+"""The editor's text area and Find field on their own."""
+
+import unittest
+from unittest import mock
+
+from PyQt6.QtCore import QMimeData, QPointF, Qt
+from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
+
+from credexpress import clipboard
+from credexpress.clipboard import CLEAR_SECONDS, SecretClipboard, SecretText
+from credexpress.editor import FindField, SecretEdit
+
+from .test_clipboard import Clock, paste
+
+app = QApplication.instance() or QApplication([])
+Key, Ctrl = Qt.Key, Qt.KeyboardModifier.ControlModifier
+
+
+def on_clipboard():
+    return QApplication.clipboard().mimeData()
+
+
+class WithEditor(Clock):
+    def setUp(self):
+        super().setUp()
+        self.clip = SecretClipboard()
+        self.addCleanup(self.clip.deleteLater)
+        self.edit = SecretEdit(self.clip)
+        self.addCleanup(self.edit.deleteLater)
+        self.focus = True
+        self.edit.show()
+
+    def press(self, letter):
+        QTest.keyClick(self.edit, getattr(Key, f"Key_{letter}"), Ctrl)
+
+
+class ExactText(WithEditor):
+    def test_comes_back_exactly(self):
+        odd = "tab\t\"q\" \\ é 😀 \u2028 \x0b\x0c."
+        for text in ("", "a", "a\nb\n", "\n\n", "\u00a0x\u00a0\n", odd):
+            with self.subTest(text=text):
+                self.assertTrue(self.edit.load(text))
+                self.assertEqual(self.edit.text(), text)
+
+    def test_text_the_editor_would_change_is_refused(self):
+        self.assertFalse(self.edit.load("FAKE\u2029pw"))
+
+    def test_loading_cannot_be_undone_into_an_empty_file(self):
+        self.edit.load("text")
+        self.edit.undo()
+        self.assertEqual(self.edit.text(), "text")
+
+    def test_put_away_leaves_nothing_in_the_widget_and_loses_nothing(self):
+        self.edit.load("one\ntwo\n")
+        self.edit.select(4, 7)
+        self.edit.textCursor().insertText("2\u00a0😀")
+        self.edit.select(1, 3)
+        text = self.edit.text()
+        self.edit.put_away()
+        self.edit.put_away()
+        self.assertEqual(self.edit.toPlainText(), "")
+        self.assertEqual(self.edit.text(), text)
+        self.edit.bring_back()
+        self.assertEqual(self.edit.text(), text)
+        self.assertEqual(self.edit.textCursor().selectedText(), "ne")
+        self.edit.undo()
+        self.assertEqual(self.edit.text(), "one\ntwo\n")
+
+    def test_clearing_leaves_nothing_even_while_put_away(self):
+        self.edit.load("FAKE")
+        self.edit.put_away()
+        self.edit.clear_all()
+        self.edit.undo()
+        self.assertEqual(self.edit.text(), "")
+
+
+class Copying(WithEditor):
+    def setUp(self):
+        super().setUp()
+        self.edit.load("one FAKE\u00a0pw\nthree")
+        self.edit.select(4, 11)
+
+    def test_copy_is_refused_to_the_desktop_and_then_runs_out(self):
+        self.press("C")
+        self.assertIsInstance(on_clipboard(), SecretText)
+        self.assertEqual(paste(on_clipboard()), "")
+        self.focus = False
+        self.time += 1
+        self.assertEqual(paste(on_clipboard()), "FAKE\u00a0pw")
+        self.time += CLEAR_SECONDS
+        self.assertEqual(paste(on_clipboard()), "")
+
+    def test_copying_in_the_editor_starts_the_countdown(self):
+        seen = []
+        self.clip.remaining.connect(seen.append)
+        self.press("C")
+        self.assertEqual(seen, [CLEAR_SECONDS])
+        self.time += CLEAR_SECONDS
+        self.clip._tick()
+        self.assertEqual(seen[-1], 0)
+
+    def test_cut_text_can_be_pasted_back_long_after_the_time_is_up(self):
+        self.press("X")
+        self.assertEqual(self.edit.text(), "one \nthree")
+        self.time += CLEAR_SECONDS * 10
+        self.clip._tick()
+        self.press("V")
+        self.assertEqual(self.edit.text(), "one FAKE\u00a0pw\nthree")
+
+    def test_lines_are_copied_with_ordinary_line_breaks(self):
+        self.press("A")
+        self.press("C")
+        self.focus = False
+        self.time += 1
+        self.assertEqual(paste(on_clipboard()), "one FAKE\u00a0pw\nthree")
+
+    def test_pasting_from_another_app(self):
+        other = QMimeData()
+        other.setText("their\u00a0text\nx")
+        QApplication.clipboard().setMimeData(other)
+        self.press("V")
+        self.assertEqual(self.edit.text(), "one their\u00a0text\nx\nthree")
+
+    def test_middle_click_selection_ends_with_the_editor_but_a_copy_does_not(self):
+        selection = self.edit.createMimeDataFromSelection()
+        self.press("C")
+        copy = on_clipboard()
+        self.edit.clear_all()
+        self.focus = False
+        self.time += 1
+        self.assertEqual((paste(selection), selection.inside_text()), ("", ""))
+        self.assertEqual(paste(copy), "FAKE\u00a0pw")
+        self.time += CLEAR_SECONDS
+        self.assertEqual(copy.inside_text(), "")
+
+    def test_text_cannot_be_dragged_out(self):
+        inside = QPointF(self.edit.cursorRect().center())
+        self.edit.selectAll()
+        event = QMouseEvent(
+            QMouseEvent.Type.MouseButtonPress,
+            inside,
+            inside,
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        self.edit.mousePressEvent(event)
+        self.assertFalse(self.edit.textCursor().hasSelection())
+
+
+class Finding(WithEditor):
+    def found(self, text, wanted):
+        self.edit.load(text)
+        places = self.edit.find_all(wanted)
+        words = []
+        for place in places:
+            self.edit.select(*place)
+            words.append(self.edit.textCursor().selectedText())
+        return words
+
+    def test_finds_every_occurrence_ignoring_case(self):
+        found = self.found("Bank\nx bank BANKbank", "bank")
+        self.assertEqual(found, ["Bank", "bank", "BANK", "bank"])
+
+    def test_symbols_are_taken_literally(self):
+        self.assertEqual(self.found("a.c abc a.c \\", "a.c"), ["a.c", "a.c"])
+        self.assertEqual(self.found("x \\ y", "\\"), ["\\"])
+
+    def test_positions_are_right_after_an_emoji(self):
+        self.assertEqual(self.found("😀😀 pw 😀 pw", "pw"), ["pw", "pw"])
+
+    def test_either_kind_of_space_finds_either(self):
+        for wanted in ("a b", "a\u00a0b"):
+            self.assertEqual(self.found("a b a\u00a0b", wanted), ["a b", "a\u00a0b"])
+
+    def test_nothing(self):
+        self.assertEqual(self.found("abc", ""), [])
+        self.assertEqual(self.found("abc", "x"), [])
+
+
+class Field(WithEditor):
+    def setUp(self):
+        super().setUp()
+        self.field = FindField(self.clip)
+        self.addCleanup(self.field.deleteLater)
+
+    def test_takes_text_copied_in_the_editor(self):
+        self.edit.load("FAKE")
+        self.edit.selectAll()
+        self.press("C")
+        QTest.keyClick(self.field, Key.Key_V, Ctrl)
+        self.assertEqual(self.field.text(), "FAKE")
+
+    def test_never_copies_ordinary_text(self):
+        for key, left in ((Key.Key_C, "FAKE"), (Key.Key_X, "")):
+            self.field.setText("FAKE")
+            self.field.selectAll()
+            QTest.keyClick(self.field, key, Ctrl)
+            data = on_clipboard()
+            assert isinstance(data, SecretText)
+            self.assertEqual((data.inside_text(), self.field.text()), ("FAKE", left))
+            self.assertEqual(paste(data), "")
+
+    def test_nor_as_the_middle_click_selection(self):
+        self.field.setText("FAKE")
+        self.field.show()
+        with (
+            mock.patch.object(clipboard.QApplication, "clipboard") as get,
+            mock.patch.object(self.field, "hasSelectedText", return_value=True),
+            mock.patch.object(self.field, "selectedText", return_value="FAKE"),
+        ):
+            get.return_value.supportsSelection.return_value = True
+            QTest.mouseClick(self.field, Qt.MouseButton.LeftButton)
+        (call,) = get.return_value.setMimeData.call_args_list
+        self.assertIsInstance(call.args[0], SecretText)
+
+
+if __name__ == "__main__":
+    unittest.main()

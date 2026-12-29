@@ -1,0 +1,12 @@
+# Template only. packaging/build-deb.sh rewrites Exec= and Icon= for where it is
+# installing to, so the path below is never used.
+[Desktop Entry]
+Name=CredExpress
+Comment=Look up and copy passwords from an encrypted file
+Exec=/path/to/credexpress/start.sh
+Icon=credexpress
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupNotify=false
+StartupWMClass=credexpress

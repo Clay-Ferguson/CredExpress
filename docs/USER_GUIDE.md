@@ -1,0 +1,182 @@
+# CredExpress User Guide
+
+## What CredExpress Is
+
+CredExpress keeps all your usernames and passwords in one encrypted text file. You unlock it with a master password, type part of a service's name, press **Enter**, and paste the password where you need it. The password itself is never shown on the way.
+
+When something needs adding or changing, you edit the file as plain text, right inside the app.
+
+![](img/credexpress-search.png)
+
+The file is an ordinary GPG file. If CredExpress ever stops working, you can still open it with `gpg` (see [Opening the File Without CredExpress](#opening-the-file-without-credexpress)).
+
+## Installing
+
+If you have a `credexpress_…_all.deb` file, install it with:
+
+```bash
+sudo apt install ./credexpress_0.1.0_all.deb
+```
+
+`apt` fetches everything CredExpress needs along with it. To build the package yourself, run `./build.sh` in the CredExpress folder. The file lands in `dist/`, and the script offers to install it for you. If you're installing over a copy with the same version number, add `--reinstall` after `install`.
+
+Afterwards, "CredExpress" appears in your application launcher.
+
+**Always use this installed copy for your real passwords.** The project folder also has a `start.sh` that runs the app directly, but that's only for working on CredExpress itself, with made-up data. Other programs could change the files in that folder. They can't change the installed ones.
+
+To remove it, run `sudo apt remove credexpress`. Your credential file, its backups and your settings are untouched.
+
+## First Launch
+
+The first time you open CredExpress, it shows its **Settings** window, because it needs to know which folder holds your credential file. Click **Browse…** to pick it, then click **Save**. **Save** stays greyed out until the folder exists.
+
+If you click **Cancel** instead, CredExpress simply closes.
+
+### If you already have a file
+
+It has to be named `creds.md.gpg`, and be encrypted with a password, as `gpg -c` does. Choose the folder it's in, and CredExpress uses it as it is.
+
+The first time you unlock it, you may see a list titled **Check these entries**. Passwords are copied exactly as they're written, so if you once added quotes or backslashes that aren't part of the real password, they'd be copied too. The list names the entries worth checking. It's shown only once.
+
+### If you're starting fresh
+
+Choose an empty folder. CredExpress says there's no file yet and shows a **Create it…** button. You choose a master password and type it twice.
+
+**The master password can't be recovered.** If you forget it, nothing can open the file, so choose one you'll remember.
+
+The new file holds only a short explanation of the format. Unlock it, then click **Edit** to add your first entries.
+
+## Unlocking
+
+Type your master password and press **Enter**, or click **Unlock**. CredExpress forgets the master password again as soon as the file is open.
+
+To use a different folder, click **Settings** on this screen. It's only available here, not while your passwords are open. Changing the folder doesn't move your file.
+
+## Finding and Copying a Password
+
+Start typing any part of the service's name. The list narrows as you type, and capitals don't matter. Clear the field to see everything again.
+
+| To do this | Do this |
+|---|---|
+| Move through the list | **Up**, **Down**, **Page Up** and **Page Down**, even while you're typing |
+| Copy the selected password | **Enter**, a double-click, or **Copy password** |
+| Copy the selected username | **Copy username** |
+
+Then click into the other app and paste. The line at the bottom tells you what was copied and how long you have:
+
+- **You have 20 seconds.** After that, pasting gives nothing. Copy it again if you need more time.
+- **Closing CredExpress ends it at once,** so paste before you close.
+- **Locking doesn't.** You can copy, lock and still paste until the 20 seconds are up.
+- **Copying something else** in another app is fine. CredExpress never wipes what other apps have copied.
+
+A username shown as "none" means the entry doesn't have one.
+
+If you see a message such as "Line 4 couldn't be read", that line starts with `>` but doesn't have all three parts. The rest of the file still works. Click **Edit** and go to that line to fix it. The editor shows the current line number at the bottom left.
+
+## Editing Your Entries
+
+Click **Edit**, and enter your master password again. CredExpress asks a second time because the editor **shows every password in the file**, so check who can see your screen first.
+
+![](img/credexpress-edit.png)
+
+Each entry is one line:
+
+```
+>Service Name, username, password
+```
+
+- The line starts with `>`, with nothing before it.
+- Commas separate the three parts. Only the first two count, so a password can contain commas. A service name or username can't.
+- Write the password exactly as it is. Don't add quotes, and don't put a backslash before special characters.
+- If there's no username, leave it empty: `>Home Wi-Fi, , the-password`
+- Every line that doesn't start with `>` is ignored by search. Use such lines for headings, notes and blank space.
+
+Everything in the file is encrypted, so the notes are as safe as the passwords.
+
+### Finding text
+
+Type in the **Find** bar at the top. Every match is highlighted, and a count such as "2 of 3" shows where you are.
+
+| Key | What it does |
+|---|---|
+| **Ctrl+F** | Goes to the Find bar, taking any text you've selected along |
+| **Enter** or **F3** | Next match |
+| **Shift+Enter** or **Shift+F3** | Previous match |
+| **Esc** | Back to the text |
+
+**Enter** and **Esc** do this in the Find bar. In the text itself, **Enter** always starts a new line.
+
+### Copying from the editor
+
+Cut, copy and paste work as usual inside the editor. Anything you copy to *another* app follows the same 20-second rule. Dragging text out with the mouse is switched off, because the text could be lost on the way.
+
+### Saving
+
+Click **Save**. The file is encrypted and saved, the editor closes, and you're back at the list. **Save** is greyed out until you've changed something.
+
+**Cancel** closes the editor. If you have unsaved changes, it asks first whether to save or discard them. Closing the window does the same.
+
+## Locking
+
+Click **Lock** when you step away. CredExpress also locks by itself after 5 minutes without any typing or mouse movement in its window. Time your computer spends asleep counts too.
+
+If it locks while you have unsaved changes, they aren't lost. The screen says **Locked with unsaved changes**, and your master password brings them back. If you try to close CredExpress in that state, it warns you, because closing would lose them.
+
+## Backups
+
+Each time you save, the previous version is kept in a folder named `bak`, beside your credential file. The backups are encrypted just like the file itself, and each one opens with the master password that was in use when it was made. CredExpress never deletes them, so remove old ones yourself if they pile up.
+
+The number at the end of a backup's name is the time it was made. To read it as a date:
+
+```bash
+date -d @1798518191
+```
+
+To go back to a backup, close CredExpress, open a terminal in your credentials folder, and first set the current file aside:
+
+```bash
+mv creds.md.gpg creds.md.gpg.old
+```
+
+Then copy the backup into its place, using the name of the one you want:
+
+```bash
+cp -p bak/creds.md.gpg-1798518191 creds.md.gpg
+```
+
+The `bak` folder is on the same disk as your file, so it doesn't help if the disk fails. **Keep a copy of `creds.md.gpg` somewhere else too.** It's encrypted, so a USB stick is fine.
+
+## Opening the File Without CredExpress
+
+In a terminal, in your credentials folder:
+
+```bash
+gpg --no-symkey-cache -d creds.md.gpg
+```
+
+This asks for your master password and prints the whole file, every password included, so close the terminal afterwards. `--no-symkey-cache` stops `gpg` from remembering the master password.
+
+Avoid saving the decrypted text to a file. If CredExpress finds an unencrypted `creds.md` in the folder, it warns you, but it doesn't read or delete it.
+
+## What CredExpress Can't Do
+
+It takes care to keep your passwords in its own memory and nowhere else, but some things are out of its reach:
+
+- **Someone with administrator (root) access** to your computer can get at the passwords while CredExpress is unlocked.
+- **A harmful program running under your account** could imitate CredExpress and ask for your master password.
+- **Hibernating** writes memory to disk, including anything that was unlocked. Lock or close CredExpress first, or use an encrypted disk. Closing is safer, because traces can stay in memory after locking.
+- **Clipboard history tools** may keep a password you copied, and some apps remember what was pasted into them.
+- **Screen readers can't read CredExpress.** The service they rely on would let any program read the open editor, so CredExpress stays off it.
+
+This version also can't change the master password, generate passwords, import from other password managers, or sync between computers. It doesn't lock when your desktop locks, only after its own 5 minutes.
+
+## When Something Goes Wrong
+
+- **"Wrong master password."** Type it again, and check Caps Lock.
+- **"The file is damaged, or has been altered since it was saved."** Nothing from such a file is shown or used. Go back to a [backup](#backups). You also see this if the file was encrypted for a GPG key instead of with a password, which CredExpress can't open.
+- **"The file isn't a password-encrypted GPG file."** The file named `creds.md.gpg` is something else, such as ordinary text.
+- **"… was changed by something else after it was opened."** Another program, such as a sync tool, replaced the file while you were editing. Nothing was saved, so the other version is safe, and your text is still in the editor. Note which entries you changed, click **Cancel** and discard, then click **Edit** again and make the changes in the new version.
+- **"The credentials are being edited in another window."** Only one editor can be open at a time. Close the other CredExpress window's editor first.
+- **"The file contains characters that the editor would change"** The file holds something the editor can't show faithfully, so it isn't opened for editing. Searching and copying still work.
+- **"Not saved"** The message says why. Your credential file wasn't replaced, and your text is still in the editor.
+- **"CredExpress — internal error"** This is a bug in CredExpress itself. The details never include your data, so they're safe to pass on. If you were editing, your text is still there to save.
