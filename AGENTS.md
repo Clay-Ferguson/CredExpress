@@ -51,7 +51,7 @@ The app is in `credexpress/`. The modules marked "no Qt" must stay free of Qt im
 - `settings_dialog.py`, `messages.py`, `style.py`: as in Postit.
 - `__main__.py`: startup, in an order that matters (rule 4), and the exception hooks.
 
-Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `icons/`), and `docs/`, which the app reads at run time, so the package ships it. Tool settings live in `ruff.toml` and `pyrightconfig.json`, so `pyproject.toml` stays the runtime dependency list.
+Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `icons/`), and `docs/`, which the app reads at run time, so the package ships it. `decrypt.sh` is a stand-alone emergency viewer that the user keeps with their backups, so it must not depend on anything else here. It isn't in the package. It uses pipes, which rule 3 forbids in the app, because bash has nothing better. Tool settings live in `ruff.toml` and `pyrightconfig.json`, so `pyproject.toml` stays the runtime dependency list.
 
 ## Security rules
 

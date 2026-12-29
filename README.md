@@ -60,6 +60,18 @@ Remove the package with `sudo apt remove credexpress`. Your credential file, its
 
 A file made with plain `gpg -c` works as it is, as long as it is named `creds.md.gpg`. If the folder has no such file yet, CredExpress offers to create one.
 
+## Reading the file in an emergency
+
+If CredExpress can't be run, `decrypt.sh` shows the whole file in a terminal, a page at a time. It needs only `bash`, `gpg` and `less`. It asks for the path of the file and the master password, and never writes the decrypted text to a file.
+
+```bash
+./decrypt.sh
+```
+
+Space shows the next page, `/word` searches, and `q` quits and takes the text off the screen.
+
+It isn't part of the installed package. **Keep a copy with a backup of `creds.md.gpg`,** on a USB stick for example, and use that one with your real master password, not the one in this folder, for the reason given at the top. It protects less than the app does: while it runs, other programs running as you could read what passes between it and `gpg`.
+
 ## Saving
 
 Saving checks everything before it replaces anything:
@@ -156,6 +168,7 @@ If it is missing, `./start.sh` fails immediately with an unresolved path depende
 | `credexpress/password_dialog.py`, `settings_dialog.py`, `messages.py` | The dialogs. |
 | `credexpress/style.py` | The shared look: buttons, fields and colors. |
 | `tests/` | The tests. Fake data only, in temporary folders. |
+| `decrypt.sh` | Shows the credential file in a terminal, for emergencies. Not in the package. |
 | `build.sh` | Runs `build-deb.sh`, then offers to `sudo apt install` the result. |
 | `packaging/` | `build-deb.sh`, the desktop entry template, and `icons/` with `source.png` and `make-icons.py`, which regenerates the icons: `uv run --no-project --with pillow packaging/icons/make-icons.py`. |
 | `docs/` | The User Guide and its screenshots. Shipped in the package, because the app shows them. |
