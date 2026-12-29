@@ -25,6 +25,11 @@ from .style import button
 # twice as many pixels, which keeps it sharp on a high-resolution display.
 LOGO_SIZE = 128
 
+# Extra space on the left and right of the password field and the text above and below
+# it, on top of the window's own narrow margin, so that the field doesn't run from one
+# border to the other.
+FIELD_SIDE_MARGIN = 80
+
 
 class _Logo(QWidget):
     """The app's logo, centered. In a small window it shrinks, down to nothing, where a
@@ -92,6 +97,13 @@ class UnlockPage(QWidget):
         buttons.addWidget(self._create_button)
         buttons.addWidget(self._unlock_button)
 
+        prompt = QVBoxLayout()
+        prompt.setContentsMargins(FIELD_SIDE_MARGIN, 0, FIELD_SIDE_MARGIN, 0)
+        prompt.setSpacing(10)
+        prompt.addWidget(self._caption)
+        prompt.addWidget(self._field)
+        prompt.addWidget(self._message)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
@@ -100,9 +112,7 @@ class UnlockPage(QWidget):
         layout.addStretch(1)
         layout.addWidget(self._logo)
         layout.addStretch(1)
-        layout.addWidget(self._caption)
-        layout.addWidget(self._field)
-        layout.addWidget(self._message)
+        layout.addLayout(prompt)
         layout.addStretch(2)
         layout.addLayout(buttons)
         self.refresh()
@@ -130,7 +140,7 @@ class UnlockPage(QWidget):
         if waiting:
             caption = "Locked with unsaved changes. Enter the master password to go back to them:"
         elif exists:
-            caption = f"Master password for {path}:"
+            caption = "Master Password"
         else:
             caption = f"There is no {path} yet."
         self._caption.setText(caption)

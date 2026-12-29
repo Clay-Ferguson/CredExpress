@@ -368,7 +368,7 @@ class Locking(Editing):
         self.assertEqual(self.on_disk(), TEXT + ADDED)
         self.assertEqual(len(self.rows()), 4)
         self.window.lock()
-        self.assertIn("Master password for", self.unlock_page._caption.text())
+        self.assertEqual(self.unlock_page._caption.text(), "Master Password")
         self.unlock()
         self.assertIs(self.shown(), self.search)
 

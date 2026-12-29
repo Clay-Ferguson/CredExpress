@@ -328,7 +328,7 @@ class SettingsScreen(WithWindow):
         self.assertEqual(self.window._settings.data_dir, self.dir)
         # Locking isn't a restart.
         self.window.lock()
-        self.assertIn(self.path, self.unlock_page._caption.text())
+        self.assertEqual(self.unlock_page._data_dir, self.dir)
         self.unlock()
         self.assertTrue(self.unlocked())
 
