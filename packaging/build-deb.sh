@@ -18,6 +18,7 @@
 #   /usr/lib/credexpress/credexpress/                      the app, including data/
 #                                                (the window icon)
 #   /usr/lib/credexpress/windowchrome/                copy of ../windowchrome
+#   /usr/lib/credexpress/docs/                        the User Guide (help.DOCS_DIR)
 #   /usr/share/applications/credexpress.desktop       menu entry
 #   /usr/share/icons/hicolor/*/apps/credexpress.png   themed icon, every size
 #
@@ -95,6 +96,7 @@ copy_tree() {
 
 copy_tree "$ROOT/credexpress" "$LIB/credexpress"
 copy_tree "$WINDOWCHROME" "$LIB/windowchrome"
+copy_tree "$ROOT/docs" "$LIB/docs"
 
 install -m 644 "$ROOT/LICENSE.md" "$STAGE/usr/share/doc/$PACKAGE/copyright"
 
@@ -148,7 +150,8 @@ chmod 644 "$STAGE/usr/share/applications/credexpress.desktop"
 # with no Qt:
 #
 #   - every import inside the staged packages names a file that was staged;
-#   - the window icon is there, and fake entries are read correctly;
+#   - the window icon and the User Guide are there, with every file the guide links to,
+#     and fake entries are read correctly;
 #   - the modules import: all of them where /usr/bin/python3 has PyQt6, and
 #     otherwise only the Qt-free ones.
 [ -x /usr/bin/python3 ] || die "/usr/bin/python3 not found; it is needed to check the staged files (apt install python3)."
@@ -156,6 +159,7 @@ chmod 644 "$STAGE/usr/share/applications/credexpress.desktop"
 import ast
 import importlib
 import pathlib
+import re
 import sys
 
 lib = pathlib.Path(sys.argv[1])
@@ -189,6 +193,15 @@ for package in ("credexpress", "windowchrome"):
 
 if not (lib / "credexpress" / "data" / "credexpress.png").is_file():
     problems.append("credexpress/data/credexpress.png is missing (__main__ reads it)")
+
+if not (lib / "docs" / "USER_GUIDE.md").is_file():
+    problems.append("docs/USER_GUIDE.md is missing (help.DOCS_DIR opens it)")
+for doc in sorted((lib / "docs").rglob("*.md")):
+    for target in re.findall(r"\]\(([^)\s]+)", doc.read_text(encoding="utf-8")):
+        if re.match(r"[a-z]+:|#", target):
+            continue
+        if not (doc.parent / target.split("#")[0]).exists():
+            problems.append(f"{doc.relative_to(lib)}: link to {target}")
 
 from credexpress.entries import parse
 

@@ -1,24 +1,33 @@
-"""The main window, and moving between its screens.
+"""The main window: its menu bar, and moving between its screens.
 
-A plain QWidget and not a QDialog, unlike Postit's: Escape closes a QDialog, which
-here could throw away edits.
+A QMainWindow, as in Crenel, and not a QDialog as in Postit: Escape closes a QDialog,
+which here could throw away edits.
 """
 
 from __future__ import annotations
 
 from contextlib import nullcontext
 
-from PyQt6.QtGui import QCloseEvent
-from PyQt6.QtWidgets import QApplication, QDialog, QStackedWidget, QVBoxLayout, QWidget
-from windowchrome import apply_frame
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QAction, QCloseEvent
+from PyQt6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QMainWindow,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+from windowchrome import apply_frame, apply_menus, close_markdown_windows
 
 from . import APP_NAME, UI_POINT_SIZE, hardening, messages, store
 from .clipboard import SecretClipboard
 from .config import Settings, load_settings, save_settings
 from .edit_page import EditPage
 from .entries import Entry, maybe_escaped, parse
+from .gpg import GpgError, WrongPassword
+from .help import show_user_guide
 from .idle import IdleWatch
-from .password_dialog import OpenEditorDialog
 from .search_page import SearchPage
 from .settings_dialog import SettingsDialog
 from .unlock_page import UnlockPage
@@ -27,7 +36,7 @@ WIDTH = 760
 HEIGHT = 520
 
 
-class MainWindow(QWidget):
+class MainWindow(QMainWindow):
     def __init__(self, settings: Settings) -> None:
         super().__init__()
         self.setWindowTitle(APP_NAME)
@@ -40,7 +49,6 @@ class MainWindow(QWidget):
         self._clipboard = SecretClipboard(self)
         self._unlock_page = UnlockPage(settings.data_dir)
         self._unlock_page.unlocked.connect(self._unlocked)
-        self._unlock_page.settings_requested.connect(self._open_settings)
         self._search_page = SearchPage(self._clipboard)
         self._search_page.lock_requested.connect(self.lock)
         self._search_page.edit_requested.connect(self._start_editing)
@@ -48,6 +56,9 @@ class MainWindow(QWidget):
         self._edit_page.finished.connect(self._finish_editing)
         self._unlock_page.edits_unlocked.connect(self._return_to_edits)
         self._edit_lock = store.EditLock()
+        # The master password, kept from unlocking until locking, because saving needs it.
+        # It gives away little more than the unlocked entries do, which are kept as long.
+        self._password = ""
         self._settings_open = False
         self._idle = IdleWatch(self)
         self._idle.idle.connect(self._went_idle)
@@ -56,15 +67,46 @@ class MainWindow(QWidget):
         self._screens.addWidget(self._unlock_page)
         self._screens.addWidget(self._search_page)
         self._screens.addWidget(self._edit_page)
-        layout = QVBoxLayout(self)
+        self._screens.currentChanged.connect(self._allow_settings)
+        central = QWidget()
+        self.setCentralWidget(central)
+        layout = QVBoxLayout(central)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(10)
         layout.addWidget(self._screens)
 
-        # The title bar is inside the window, so it is added to the height.
+        self._build_menus()
+        # The title bar and menu bar are inside the window, so they are added to the
+        # height.
         frame = apply_frame(self)
-        self.resize(WIDTH, HEIGHT + frame.title_bar.height())
+        bars = frame.title_bar.height() + self.menuBar().sizeHint().height()
+        self.resize(WIDTH, HEIGHT + bars)
         self._unlock_page.refresh()
+
+    # -- menus -------------------------------------------------------------
+
+    def _build_menus(self) -> None:
+        bar = self.menuBar()
+        apply_menus(bar, point_size=UI_POINT_SIZE)
+
+        file_menu = bar.addMenu("&File")
+        exit_action = QAction("E&xit", self)
+        # The same as the title bar's close button, so it asks about unsaved changes.
+        exit_action.triggered.connect(self.close)
+        file_menu.addAction(exit_action)
+
+        options = bar.addMenu("&Options")
+        self._settings_action = QAction("&Settings", self)
+        self._settings_action.triggered.connect(self._open_settings)
+        options.addAction(self._settings_action)
+        guide_action = QAction("&User Guide", self)
+        guide_action.triggered.connect(lambda: show_user_guide(self))
+        options.addAction(guide_action)
+
+    def _allow_settings(self) -> None:
+        """Settings is for the Unlock screen only, and stays shut there too while unsaved
+        edits wait behind it, because they belong to the folder that is set now."""
+        self._settings_action.setEnabled(self._locked() and not self._edit_page.is_open())
 
     # -- locking -----------------------------------------------------------
 
@@ -75,6 +117,7 @@ class MainWindow(QWidget):
         out of sight, until the right password brings them back.
         """
         self._close_dialogs()
+        self._password = ""
         self._search_page.clear()
         if self._edit_page.has_changes():
             self._edit_page.put_away()
@@ -106,7 +149,8 @@ class MainWindow(QWidget):
     def _locked(self) -> bool:
         return self._screens.currentWidget() is self._unlock_page
 
-    def _return_to_edits(self) -> None:
+    def _return_to_edits(self, password: str) -> None:
+        self._password = password
         self._unlock_page.wait_for_edits(None)
         self._screens.setCurrentWidget(self._edit_page)
         self._edit_page.bring_back()
@@ -128,8 +172,10 @@ class MainWindow(QWidget):
         else:
             leave = self._edit_page.settle()
         if leave:
+            self._password = ""
             self._edit_page.close_editor()
             self._edit_lock.release()
+            close_markdown_windows()
             event.accept()
         else:
             event.ignore()
@@ -142,20 +188,53 @@ class MainWindow(QWidget):
         except store.StoreError as exc:
             messages.warning(self, f"Can't edit — {APP_NAME}", str(exc))
             return
-        dialog = OpenEditorDialog(self._settings.data_dir, self)
-        if dialog.exec() != OpenEditorDialog.DialogCode.Accepted:
+        if not self._confirm_editing():
             self._edit_lock.release()
             return
-        if not self._edit_page.open(self._settings.data_dir, *dialog.take()):
+        problem = self._open_editor()
+        if problem:
             self._edit_lock.release()
-            messages.warning(
-                self,
-                f"Can't edit — {APP_NAME}",
-                "The file contains characters that the editor would change, so it has not "
-                "been opened for editing. Nothing was changed.",
-            )
+            messages.warning(self, f"Can't edit — {APP_NAME}", problem)
             return
         self._screens.setCurrentWidget(self._edit_page)
+
+    def _confirm_editing(self) -> bool:
+        """One last chance after a click on Edit by mistake, perhaps while the screen is
+        being shared. So No is the default, and a stray Enter shows nothing."""
+        answer = messages.warning(
+            self,
+            f"Edit credentials — {APP_NAME}",
+            "Display and Edit All Passwords now?",
+            messages.Button.Yes | messages.Button.No,
+            messages.Button.No,
+        )
+        # Anything else, such as the box being closed by the idle lock, means no.
+        return answer == messages.Button.Yes
+
+    def _open_editor(self) -> str:
+        """Load the file into the editor. What went wrong, or "" if nothing did.
+
+        It is read again, because it may have changed since it was unlocked.
+        """
+        folder = self._settings.data_dir
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            loaded = store.load(folder, self._password)
+        except WrongPassword:
+            return (
+                "The credential file has been replaced by one with a different master "
+                "password. Click Lock, then unlock it with that password."
+            )
+        except (GpgError, store.StoreError) as exc:
+            return str(exc)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not self._edit_page.open(folder, loaded, self._password):
+            return (
+                "The file contains characters that the editor would change, so it has not "
+                "been opened for editing. Nothing was changed."
+            )
+        return ""
 
     def _finish_editing(self, text: str, note: str) -> None:
         self._edit_lock.release()
@@ -166,7 +245,8 @@ class MainWindow(QWidget):
 
     # -- unlocking ---------------------------------------------------------
 
-    def _unlocked(self, text: str) -> None:
+    def _unlocked(self, text: str, password: str) -> None:
+        self._password = password
         parsed = parse(text)
         self._screens.setCurrentWidget(self._search_page)
         self._search_page.load(parsed)

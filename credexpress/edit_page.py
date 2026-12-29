@@ -1,7 +1,7 @@
 """The Edit screen: the whole file as text, with Find, Save and Cancel.
 
-Every password is visible here, by design. While it is open, and only then, the
-master password is kept in memory, because saving needs it.
+Every password is visible here, by design. It has a copy of the master password while it
+is open, because saving needs it. Unsaved edits are locked away together with that copy.
 """
 
 from __future__ import annotations

@@ -6,7 +6,7 @@ CredExpress keeps all your usernames and passwords in one encrypted text file. Y
 
 When something needs adding or changing, you edit the file as plain text, right inside the app.
 
-![](img/credexpress-search.png)
+![The Search screen: a list of services and usernames](img/credexpress-search.png)
 
 The file is an ordinary GPG file. If CredExpress ever stops working, you can still open it with `gpg` (see [Opening the File Without CredExpress](#opening-the-file-without-credexpress)).
 
@@ -48,9 +48,17 @@ The new file holds only a short explanation of the format. Unlock it, then click
 
 ## Unlocking
 
-Type your master password and press **Enter**, or click **Unlock**. CredExpress forgets the master password again as soon as the file is open.
+Type your master password and press **Enter**, or click **Unlock**. CredExpress remembers the master password until it locks or closes, because saving your changes needs it.
 
-To use a different folder, click **Settings** on this screen. It's only available here, not while your passwords are open. Changing the folder doesn't move your file.
+To use a different folder, choose **Options ▸ Settings** from the menu bar. It's only available on this screen, and is greyed out while your passwords are open or unsaved changes are waiting. Changing the folder doesn't move your file.
+
+## The Menus
+
+| Menu item | What it does |
+|---|---|
+| **File ▸ Exit** | Closes CredExpress, just like the window's close button |
+| **Options ▸ Settings** | Changes the folder that holds your credential file |
+| **Options ▸ User Guide** | Opens this guide in a window of its own, which can stay open while you work |
 
 ## Finding and Copying a Password
 
@@ -75,9 +83,9 @@ If you see a message such as "Line 4 couldn't be read", that line starts with `>
 
 ## Editing Your Entries
 
-Click **Edit**, and enter your master password again. CredExpress asks a second time because the editor **shows every password in the file**, so check who can see your screen first.
+Click **Edit**. The editor **shows every password in the file**, so CredExpress first asks **Display and Edit All Passwords now?** Click **Yes** to go ahead. If you clicked **Edit** by mistake, or you're sharing your screen, click **No** or press **Enter**, and nothing is shown.
 
-![](img/credexpress-edit.png)
+![The Edit screen: the whole file as text, with the Find bar above it](img/credexpress-edit.png)
 
 Each entry is one line:
 
@@ -114,11 +122,11 @@ Cut, copy and paste work as usual inside the editor. Anything you copy to *anoth
 
 Click **Save**. The file is encrypted and saved, the editor closes, and you're back at the list. **Save** is greyed out until you've changed something.
 
-**Cancel** closes the editor. If you have unsaved changes, it asks first whether to save or discard them. Closing the window does the same.
+**Cancel** closes the editor. If you have unsaved changes, it asks first whether to save or discard them. Closing the window or choosing **File ▸ Exit** does the same.
 
 ## Locking
 
-Click **Lock** when you step away. CredExpress also locks by itself after 5 minutes without any typing or mouse movement in its window. Time your computer spends asleep counts too.
+Click **Lock** when you step away. While CredExpress is unlocked, anyone at your computer can copy your passwords, or see them all with **Edit**. CredExpress also locks by itself after 5 minutes without any typing or mouse movement in its windows. Time your computer spends asleep counts too.
 
 If it locks while you have unsaved changes, they aren't lost. The screen says **Locked with unsaved changes**, and your master password brings them back. If you try to close CredExpress in that state, it warns you, because closing would lose them.
 
@@ -178,5 +186,6 @@ This version also can't change the master password, generate passwords, import f
 - **"… was changed by something else after it was opened."** Another program, such as a sync tool, replaced the file while you were editing. Nothing was saved, so the other version is safe, and your text is still in the editor. Note which entries you changed, click **Cancel** and discard, then click **Edit** again and make the changes in the new version.
 - **"The credentials are being edited in another window."** Only one editor can be open at a time. Close the other CredExpress window's editor first.
 - **"The file contains characters that the editor would change"** The file holds something the editor can't show faithfully, so it isn't opened for editing. Searching and copying still work.
+- **"The credential file has been replaced by one with a different master password."** This can appear when you click **Edit**, if another program replaced the file after you unlocked it. Click **Lock**, then unlock it with the password that belongs to the new file.
 - **"Not saved"** The message says why. Your credential file wasn't replaced, and your text is still in the editor.
 - **"CredExpress — internal error"** This is a bug in CredExpress itself. The details never include your data, so they're safe to pass on. If you were editing, your text is still there to save.

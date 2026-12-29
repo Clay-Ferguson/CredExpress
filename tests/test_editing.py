@@ -10,7 +10,6 @@ from PyQt6.QtWidgets import QApplication, QLabel
 from credexpress import main_window, messages, store
 from credexpress.config import Settings
 from credexpress.main_window import MainWindow
-from credexpress.password_dialog import OpenEditorDialog
 
 from .helpers import PASSWORD, SECRET, TEXT
 from .test_screens import WithWindow
@@ -19,6 +18,7 @@ Key, Ctrl = Qt.Key, Qt.KeyboardModifier.ControlModifier
 Shift = Qt.KeyboardModifier.ShiftModifier
 Button = messages.Button
 ADDED = ">New, dave, FAKE-new\u00a0pw\n"
+QUESTION = "Display and Edit All Passwords now?"
 
 
 class Editing(WithWindow):
@@ -31,16 +31,11 @@ class Editing(WithWindow):
         self.unlock()
         self.open()
 
-    def open(self, password=PASSWORD):
-        """Press Edit and answer the password dialog."""
-
-        def answer(dialog):
-            dialog._field.setText(password)
-            dialog._open()
-            return dialog.result()
-
-        with mock.patch.object(OpenEditorDialog, "exec", answer):
+    def open(self, answer=Button.Yes):
+        """Press Edit, answer its warning, and return the text of every warning shown."""
+        with mock.patch.object(messages, "warning", return_value=answer) as warning:
             self.search._edit_button.click()
+        return [call.args[2] for call in warning.call_args_list]
 
     def add(self):
         cursor = self.edit.textCursor()
@@ -85,9 +80,39 @@ class Opening(Editing):
         self.open()
         self.assertEqual(self.edit.text(), "# newer\n")
 
-    def test_wrong_password(self):
+    def test_it_asks_once_and_never_for_the_password(self):
         self.page._cancel()
-        self.open("wrong")
+        self.assertEqual(self.open(), [QUESTION])
+        self.assertIs(self.shown(), self.page)
+
+    def test_anything_but_yes_shows_nothing(self):
+        self.page._cancel()
+        # NoButton is what a box closed by Escape or the idle lock can answer.
+        for answer in (Button.No, Button.NoButton):
+            with self.subTest(answer=answer), mock.patch.object(store, "load") as load:
+                self.assertEqual(self.open(answer), [QUESTION])
+                load.assert_not_called()
+                self.assertIs(self.shown(), self.search)
+                self.assert_nothing_kept()
+
+    def test_a_file_replaced_by_one_with_another_password(self):
+        self.page._cancel()
+        self.write("# theirs\n", "another FAKE password")
+        _, problem = self.open()
+        self.assertIn("different master password", problem)
+        self.assertNotIn("FAKE", problem)
+        self.assertIs(self.shown(), self.search)
+        self.assert_nothing_kept()
+        # What the message says to do.
+        self.search._lock_button.click()
+        self.unlock("another FAKE password")
+        self.open()
+        self.assertEqual(self.edit.text(), "# theirs\n")
+
+    def test_a_file_that_is_gone(self):
+        self.page._cancel()
+        os.rename(self.path, self.path + ".moved")
+        self.assertEqual(len(self.open()), 2)
         self.assertIs(self.shown(), self.search)
         self.assert_nothing_kept()
 
@@ -95,18 +120,18 @@ class Opening(Editing):
         self.page._cancel()
         other = store.EditLock()
         other.acquire()
-        with mock.patch.object(messages, "warning") as warning:
-            self.open()
+        shown = self.open()
         other.release()
-        self.assertIn("another window", warning.call_args.args[2])
+        self.assertEqual(len(shown), 1)
+        self.assertIn("another window", shown[0])
         self.assertIs(self.shown(), self.search)
 
     def test_text_the_editor_would_change_is_not_opened(self):
         self.page._cancel()
         self.write(">A, b, FAKE\u2029x\n")
-        with mock.patch.object(messages, "warning") as warning:
-            self.open()
-        self.assertNotIn("FAKE", warning.call_args.args[2])
+        _, problem = self.open()
+        self.assertIn("characters that the editor would change", problem)
+        self.assertNotIn("FAKE", problem)
         self.assertIs(self.shown(), self.search)
         self.assert_nothing_kept()
 
@@ -198,6 +223,30 @@ class Closing(Editing):
         self.assertEqual(self.on_disk(), TEXT)
 
 
+class KeepingThePassword(Editing):
+    def test_only_until_locking(self):
+        self.page._cancel()
+        self.assertEqual(self.window._password, PASSWORD)
+        self.window._idle.idle.emit()
+        self.assertEqual(self.window._password, "")
+
+    def test_not_beside_edits_that_are_locked_away(self):
+        self.add()
+        self.window.lock()
+        self.assertEqual(self.window._password, "")
+        self.unlock("wrong")
+        self.assertEqual(self.window._password, "")
+        self.unlock()
+        self.page._save_button.click()
+        # So that Edit works again afterwards without asking for it.
+        self.assertEqual(self.open(), [QUESTION])
+        self.assertEqual(self.edit.text(), TEXT + ADDED)
+
+    def test_not_after_closing(self):
+        self.assertTrue(self.window.close())
+        self.assertEqual(self.window._password, "")
+
+
 class Locking(Editing):
     def test_without_changes_everything_is_dropped(self):
         self.window._idle.idle.emit()
@@ -211,7 +260,7 @@ class Locking(Editing):
         self.window._idle.idle.emit()
         self.assertIs(self.shown(), self.unlock_page)
         self.assertIn("unsaved changes", self.unlock_page._caption.text())
-        self.assertFalse(self.unlock_page._settings_button.isEnabled())
+        self.assertFalse(self.window._settings_action.isEnabled())
         self.assertEqual(self.edit.toPlainText(), "")
         self.assertEqual((self.rows(), self.search._entries), ([], ()))
 
@@ -230,7 +279,7 @@ class Locking(Editing):
         self.assertEqual(self.on_disk(), TEXT + ADDED)
         self.assertEqual(len(self.rows()), 4)
         self.window.lock()
-        self.assertTrue(self.unlock_page._settings_button.isEnabled())
+        self.assertTrue(self.window._settings_action.isEnabled())
         self.assertIn("Master password for", self.unlock_page._caption.text())
         self.unlock()
         self.assertIs(self.shown(), self.search)
@@ -263,9 +312,10 @@ class Locking(Editing):
         self.unlock()
         self.assertEqual(self.edit.text(), TEXT + ADDED)
 
-    def test_the_password_dialog_is_closed(self):
+    def test_the_warning_before_editing_is_closed_as_a_no(self):
         self.page._cancel()
         self.lock_during(self.search._edit_button.click)
+        self.assertEqual(self.edit.text(), "")
         self.assert_nothing_kept()
 
     def test_the_quoting_list_is_shown_again_if_nobody_saw_it(self):
@@ -286,7 +336,7 @@ class Locking(Editing):
             mock.patch.object(main_window.SettingsDialog, "exec", run),
             mock.patch.object(MainWindow, "lock") as lock,
         ):
-            self.unlock_page._settings_button.click()
+            self.window._settings_action.trigger()
             lock.assert_not_called()
             self.window._idle.idle.emit()
             lock.assert_called_once()

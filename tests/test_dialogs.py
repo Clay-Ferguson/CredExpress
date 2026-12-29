@@ -7,14 +7,15 @@ so these ask for GNOME's.
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QPushButton
+from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
 
 from credexpress import config, messages
 from credexpress.config import Settings
-from credexpress.password_dialog import NewPasswordDialog, OpenEditorDialog
+from credexpress.main_window import MainWindow
+from credexpress.password_dialog import NewPasswordDialog
 from credexpress.settings_dialog import SettingsDialog
 
-from .helpers import PASSWORD, TEXT, WithDataDir
+from .helpers import WithDataDir
 from .test_screens import app
 
 
@@ -39,15 +40,25 @@ class EnterKey(WithDataDir):
         self.assertLess(buttons["Cancel"], buttons["Create"])
         dialog.close()
 
-    def test_opening_the_editor(self):
-        def fill(dialog):
-            dialog._field.setText(PASSWORD)
-            return dialog._field
+    def test_enter_does_not_open_the_editor_but_yes_does(self):
+        window = MainWindow(Settings(self.dir, True))
+        self.addCleanup(window.deleteLater)
 
-        dialog = OpenEditorDialog(self.dir)
-        self.assertTrue(self.run_dialog(dialog, fill))
-        loaded, password = dialog.take()
-        self.assertEqual((loaded.text, password), (TEXT, PASSWORD))
+        def answer(press):
+            def act():
+                box = QApplication.activeModalWidget()
+                assert isinstance(box, QMessageBox)
+                self.assertEqual(box.icon(), QMessageBox.Icon.Warning)
+                self.assertEqual(box.text(), "Display and Edit All Passwords now?")
+                press(box)
+
+            QTimer.singleShot(20, act)
+            return window._confirm_editing()
+
+        self.assertFalse(answer(lambda box: QTest.keyClick(box, Qt.Key.Key_Return)))
+        self.assertFalse(answer(lambda box: QTest.keyClick(box, Qt.Key.Key_Escape)))
+        yes = QMessageBox.StandardButton.Yes
+        self.assertTrue(answer(lambda box: box.button(yes).click()))
 
     def test_new_password(self):
         def fill(dialog):

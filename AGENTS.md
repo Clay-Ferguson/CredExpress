@@ -6,7 +6,7 @@ CredExpress is a PyQt6 desktop password manager for one user on Linux. All crede
 
 **The central idea: decrypted text exists only in the app's own memory.** It is never a file, not even a temporary one, and it is never handed to another program except `gpg`. Judge every change against that.
 
-There is one window with three screens (Unlock, Search, Edit). It follows the sibling app `../Postit` in structure, styling and packaging, and shares the `../windowchrome` library with it.
+There is one window with three screens (Unlock, Search, Edit). It follows the sibling app `../Postit` in structure, styling and packaging, and shares the `../windowchrome` library with it. The menu bar and the User Guide window follow `../Crenel`.
 
 The modules are heavily commented, and the comments record *why*. Many lines that look like needless complication were put there after a test showed the simple version leaking a password. Read the comments at a site, and [Security rules](#security-rules) below, before "simplifying" anything. See `README.md` for the file format and the saving steps, and `docs/USER_GUIDE.md` for end-user documentation.
 
@@ -15,7 +15,7 @@ The modules are heavily commented, and the comments record *why*. Many lines tha
 - **Never open the user's real credentials,** and don't look for the real data folder. `~/.config/credexpress/credexpress-config.yaml` may point at it. Use fake data in a temporary folder, with `HOME` and `GNUPGHOME` pointing at temporary folders too. The test suite does this by itself.
 - **The app and its docs must keep saying that real credentials are only for the installed package.** The installed files belong to root. This checkout can be changed by anything running as the user, and by anything in a VM that shares the folder, which would then control the program that takes the master password.
 - **Add no dependency without asking the user first.** The set is PyQt6, PyYAML, windowchrome and the `gpg` program. A new one would also need a Debian package, and an entry in `Depends:` in `packaging/build-deb.sh`.
-- **Don't edit `../Postit` or `../windowchrome` from here.** Other apps use them.
+- **Don't edit `../Postit`, `../Crenel` or `../windowchrome` from here.** Other apps use them.
 - **Don't use git,** and don't commit or offer to. Only the human developer does that.
 - `sudo` is never used by the app. Only installing the package needs it, and the user runs that.
 
@@ -43,14 +43,15 @@ The app is in `credexpress/`. The modules marked "no Qt" must stay free of Qt im
 - `clipboard.py`: `SecretText`, which answers each paste request itself, and `SecretClipboard`, which counts down and withdraws it.
 - `input_method.py`: what fields tell the desktop's input method, which is nothing.
 - `idle.py`: `IdleWatch`, 5 minutes without input to the app.
-- `main_window.py`: the window, moving between screens, locking, and opening Settings.
+- `main_window.py`: the window, its menu bar (`_build_menus()`), moving between screens, locking, and opening Settings.
+- `help.py`: the User Guide window, which shows `docs/USER_GUIDE.md`.
 - `unlock_page.py`, `search_page.py`, `edit_page.py`: the screens.
 - `editor.py`: `SecretEdit` (the text area) and `FindField`.
-- `password_dialog.py`: `password_field()`, which every password field must be made with, `NewPasswordDialog` and `OpenEditorDialog`.
+- `password_dialog.py`: `password_field()`, which every password field must be made with, and `NewPasswordDialog`.
 - `settings_dialog.py`, `messages.py`, `style.py`: as in Postit.
 - `__main__.py`: startup, in an order that matters (rule 4), and the exception hooks.
 
-Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `icons/`), and `docs/` (not shipped). Tool settings live in `ruff.toml` and `pyrightconfig.json`, so `pyproject.toml` stays the runtime dependency list.
+Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `icons/`), and `docs/`, which the app reads at run time, so the package ships it. Tool settings live in `ruff.toml` and `pyrightconfig.json`, so `pyproject.toml` stays the runtime dependency list.
 
 ## Security rules
 
@@ -101,19 +102,22 @@ Known limits, which the docs state and should go on stating: root can read the m
 
 ## Things that will bite you
 
-- **Read `../windowchrome/README.md` §13 (frames) and §9 (scroll bars) before touching either.** Every window goes through `apply_frame()` once, before it is first shown. Never call `setContentsMargins()` on a framed window, only on its layout. Use the default `FrameColors()`. Message boxes go through `messages.py`, never the static `QMessageBox` functions, which can't be framed.
-- **The main window is a plain `QWidget`,** not a `QDialog` as in Postit. Escape closes a `QDialog`, which here could throw away edits.
+- **Read `../windowchrome/README.md` §13 (frames) and §9 (scroll bars) before touching either.** Every window goes through `apply_frame()` once, before it is first shown. The User Guide is the exception: `show_markdown()` has already shown it, which `apply_frame()` allows for. Never call `setContentsMargins()` on a framed window, only on its layout. Use the default `FrameColors()`. Message boxes go through `messages.py`, never the static `QMessageBox` functions, which can't be framed.
+- **The main window is a `QMainWindow`,** not a `QDialog` as in Postit. Escape closes a `QDialog`, which here could throw away edits.
 - **Call `setDefault(True)` on a dialog's button only after the button is inside the dialog.** Any earlier and Qt forgets it, and makes the first button the default. On GNOME that is Cancel, so Enter cancelled the dialog. The offscreen platform orders buttons differently and hides this, which is why `tests/test_dialogs.py` asks for GNOME's order.
 - **Don't set `applicationDisplayName`.** Qt appends it to every window title that isn't exactly it. Each window spells out its own title.
 - **`setDesktopFileName("credexpress")` ties the window to `credexpress.desktop`.** Renaming either one breaks the icon in the dock.
 - **Empty a password field with `setText("")`,** not `clear()`, which keeps the old text in the undo history. `take_text()` does this.
+- **Every picture in `docs/USER_GUIDE.md` needs a description between its brackets.** Qt silently leaves out one written as `![](…)`. `tests/test_menus.py` checks this, and that every link leads somewhere.
 - **A test that opens a dialog nobody answers would wait for ever.** `tests/__init__.py` prints where it is and gives up after 60 seconds. A test that opens the editor has to release its edit lock, or the next one meets a real "being edited in another window" box.
 
 ## Deliberate behavior
 
 - **Passwords are never shown in Search,** and a line that can't be read is reported by number only, since the line may contain a password.
-- **Edit asks for the master password again,** although the app is unlocked, because the editor shows everything.
-- **Settings can only be opened from the Unlock screen,** and not while unsaved edits are waiting behind it.
+- **Edit asks "Display and Edit All Passwords now?" first,** because the editor shows everything, and the user may be sharing their screen and have clicked it by mistake. No is the default, so a stray Enter shows nothing.
+- **Edit doesn't ask for the master password.** The user decided this. `MainWindow._password` keeps it from unlocking until locking or closing, which gives away little more than the unlocked entries, kept as long. While unsaved edits are locked away, only `EditPage` has it.
+- **Settings can only be opened from the Unlock screen,** and not while unsaved edits are waiting behind it. The rest of the time its menu item is greyed out (`_allow_settings()`).
+- **The User Guide is an ordinary window that stays open when the app locks,** because it holds nothing secret. It closes with the main window.
 - **Locking leaves a copied password pasteable** until its 20 seconds are up. Closing doesn't.
 - **An unencrypted `creds.md` in the data folder is named in a warning,** but never read or deleted.
 - **The list of entries that may contain stray quoting is shown once per data folder,** and recorded as `quoting_checked`.

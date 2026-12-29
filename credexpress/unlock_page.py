@@ -22,12 +22,11 @@ def _label() -> QLabel:
 
 
 class UnlockPage(QWidget):
-    # The decrypted text, as an `object` so that Qt makes no copy of its own. The
-    # master password is not kept.
-    unlocked = pyqtSignal(object)
-    # The password was right for the edits waiting behind this screen.
-    edits_unlocked = pyqtSignal()
-    settings_requested = pyqtSignal()
+    # The decrypted text and the master password, each as an `object` so that Qt makes
+    # no copy of its own. Neither is kept here.
+    unlocked = pyqtSignal(object, object)
+    # The master password, which was right for the edits waiting behind this screen.
+    edits_unlocked = pyqtSignal(object)
 
     def __init__(self, data_dir: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -46,12 +45,9 @@ class UnlockPage(QWidget):
         self._unlock_button.clicked.connect(self._unlock)
         self._create_button = button("Create it…")
         self._create_button.clicked.connect(self._create)
-        self._settings_button = button("Settings")
-        self._settings_button.clicked.connect(self.settings_requested)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
-        buttons.addWidget(self._settings_button)
         buttons.addStretch(1)
         buttons.addWidget(self._create_button)
         buttons.addWidget(self._unlock_button)
@@ -76,11 +72,9 @@ class UnlockPage(QWidget):
         one they were opened with. None once there are none.
 
         Checked against that password and not the file, which may have been changed or
-        removed since. Settings stays shut meanwhile, because the edits belong to the
-        folder that is set now.
+        removed since.
         """
         self._check_edits = check
-        self._settings_button.setEnabled(check is None)
         self.refresh()
 
     def refresh(self, data_dir: str | None = None) -> None:
@@ -124,7 +118,7 @@ class UnlockPage(QWidget):
             return
         if self._check_edits is not None:
             if self._check_edits(password):
-                self.edits_unlocked.emit()
+                self.edits_unlocked.emit(password)
             else:
                 self._message.setText("Wrong master password.")
             return
@@ -139,10 +133,9 @@ class UnlockPage(QWidget):
             self._field.setFocus()
             return
         finally:
-            del password
             QApplication.restoreOverrideCursor()
         self._message.setText("")
-        self.unlocked.emit(text)
+        self.unlocked.emit(text, password)
 
     def _create(self) -> None:
         self.password_seen = True

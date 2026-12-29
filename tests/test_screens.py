@@ -221,7 +221,7 @@ class SettingsScreen(WithWindow):
             mock.patch.object(hardening, "set_memory_readable", events.append),
             mock.patch.object(SettingsDialog, "exec", run),
         ):
-            self.unlock_page._settings_button.click()
+            self.window._settings_action.trigger()
         return events
 
     def test_memory_is_readable_only_while_it_is_open(self):

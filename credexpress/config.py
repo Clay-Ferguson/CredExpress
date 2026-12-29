@@ -19,7 +19,7 @@ CONFIG_PATH = os.path.expanduser("~/.config/credexpress/credexpress-config.yaml"
 # it: the same place in a checkout and under /usr/lib/credexpress.
 DATA_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "data")
 
-HEADER = "# CredExpress configuration. Edit here or from the Settings button.\n"
+HEADER = "# CredExpress configuration. Edit here or from Options > Settings.\n"
 
 
 class Settings(NamedTuple):

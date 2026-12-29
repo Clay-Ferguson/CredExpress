@@ -27,13 +27,13 @@ The package works on Debian-based distributions that carry `python3-pyqt6` and P
 | Path | What it is |
 |---|---|
 | `/usr/bin/credexpress` | The launcher. It also keeps the app's memory out of swap, where the system allows that. |
-| `/usr/lib/credexpress/` | The `credexpress` package and a copy of `windowchrome`. |
+| `/usr/lib/credexpress/` | The `credexpress` package, a copy of `windowchrome`, and `docs/`, which **Options ▸ User Guide** opens. |
 | `/usr/share/applications/credexpress.desktop` | The application-menu entry. |
 | `/usr/share/icons/hicolor/*/apps/credexpress.png` | The menu and dock icon, at every size. |
 
 PyQt6 and PyYAML aren't bundled. The package depends on the distribution's own `python3-pyqt6`, `python3-yaml` and `gpg`, which `apt` installs along with it. `uv` isn't needed.
 
-Building needs only `dpkg-deb`, which every Debian system has, and the `windowchrome` checkout described below. Before packing, the script checks that every import between modules resolves to a file that was copied, that the window icon is there, that fake entries are read correctly, and that the modules import (only the Qt-free ones if the build machine's `python3` has no PyQt6).
+Building needs only `dpkg-deb`, which every Debian system has, and the `windowchrome` checkout described below. Before packing, the script checks that every import between modules resolves to a file that was copied, that the window icon and the User Guide are there, that fake entries are read correctly, and that the modules import (only the Qt-free ones if the build machine's `python3` has no PyQt6).
 
 The package's Maintainer field comes from your `git config user.name` and `user.email`. Without git, or to override it, set it yourself:
 
@@ -73,10 +73,10 @@ A failure at any point leaves the credential file as it was, and your text still
 
 ## Settings
 
-There is one setting, the folder that holds `creds.md.gpg`. CredExpress asks for it on first run, and again if the folder disappears. It is stored in `~/.config/credexpress/credexpress-config.yaml`, which never holds a secret:
+There is one setting, the folder that holds `creds.md.gpg`. CredExpress asks for it on first run, and again if the folder disappears. To change it, use **Options ▸ Settings** on the Unlock screen. It is stored in `~/.config/credexpress/credexpress-config.yaml`, which never holds a secret:
 
 ```yaml
-# CredExpress configuration. Edit here or from the Settings button.
+# CredExpress configuration. Edit here or from Options > Settings.
 data_dir: /home/you/Documents/credentials
 quoting_checked: true
 ```
@@ -92,11 +92,13 @@ What CredExpress does to keep secrets in its own memory:
 - **Other programs you run** can't read its memory, the data it exchanges with `gpg`, or the open editor through the desktop's accessibility service.
 - **Crashes** don't write its memory to disk, and error messages never quote your data.
 - **After 5 minutes** without input it locks. Unsaved edits are kept, behind the master password.
+- **The master password** is kept in memory from unlocking until locking, because saving needs it.
+- **Edit asks before it shows anything,** since the editor displays every password and your screen may be shared.
 - **It makes no network connections**, and shows no notifications.
 
 What it can't protect against:
 
-- Anyone with root access can still get at the passwords while the app is unlocked.
+- Anyone with root access can still get at the passwords while the app is unlocked, and so can anyone sitting at your computer.
 - The desktop and its input method see every key you type, as they do in every app.
 - A program that already runs as you could imitate CredExpress and ask for your master password.
 - Python can't reliably erase memory, so traces can remain until the app is closed.
@@ -124,7 +126,7 @@ mkdir -p /tmp/cred-dev && UV_CACHE_DIR="$HOME/.cache/uv" HOME=/tmp/cred-dev ./st
 
 ### The `windowchrome` sibling project
 
-The title bar, window border and wide scroll bar come from **[windowchrome](https://github.com/Clay-Ferguson/windowchrome)**, a small PyQt6 library shared by several apps. It is not on PyPI. `pyproject.toml` finds it by path, in a folder that must sit beside this one:
+The title bar, window border, wide scroll bar, menu styling and User Guide viewer come from **[windowchrome](https://github.com/Clay-Ferguson/windowchrome)**, a small PyQt6 library shared by several apps. It is not on PyPI. `pyproject.toml` finds it by path, in a folder that must sit beside this one:
 
 ```
 projects/
@@ -147,7 +149,8 @@ If it is missing, `./start.sh` fails immediately with an unresolved path depende
 | `credexpress/clipboard.py` | Copying a password so that it can be taken back. |
 | `credexpress/input_method.py` | Keeps field contents from the desktop's input method. |
 | `credexpress/idle.py` | Notices 5 minutes without input. |
-| `credexpress/main_window.py` | The window, moving between its screens, and locking. |
+| `credexpress/main_window.py` | The window, its menu bar, moving between its screens, and locking. |
+| `credexpress/help.py` | The User Guide window. |
 | `credexpress/unlock_page.py`, `search_page.py`, `edit_page.py` | The three screens. |
 | `credexpress/editor.py` | The text area and the Find field. |
 | `credexpress/password_dialog.py`, `settings_dialog.py`, `messages.py` | The dialogs. |
@@ -155,6 +158,6 @@ If it is missing, `./start.sh` fails immediately with an unresolved path depende
 | `tests/` | The tests. Fake data only, in temporary folders. |
 | `build.sh` | Runs `build-deb.sh`, then offers to `sudo apt install` the result. |
 | `packaging/` | `build-deb.sh`, the desktop entry template, and `icons/` with `source.png` and `make-icons.py`, which regenerates the icons: `uv run --no-project --with pillow packaging/icons/make-icons.py`. |
-| `docs/` | The User Guide and its screenshots. Not shipped in the package. |
+| `docs/` | The User Guide and its screenshots. Shipped in the package, because the app shows them. |
 
-See [USER_GUIDE.md](/docs/USER_GUIDE.md) for a walkthrough aimed at using the app rather than working on it.
+See [USER_GUIDE.md](/docs/USER_GUIDE.md) for a walkthrough aimed at using the app rather than working on it. The app shows the same file under **Options ▸ User Guide**.

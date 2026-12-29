@@ -6,7 +6,6 @@ from typing import Any
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QApplication,
     QDialog,
     QDialogButtonBox,
     QLabel,
@@ -16,8 +15,8 @@ from PyQt6.QtWidgets import (
 )
 from windowchrome import apply_frame
 
-from . import APP_NAME, UI_POINT_SIZE, input_method, store
-from .gpg import GpgError, password_problem
+from . import APP_NAME, UI_POINT_SIZE, input_method
+from .gpg import password_problem
 from .style import BUTTON_STYLE, field_style
 
 MIN_WIDTH = 520
@@ -121,74 +120,3 @@ class NewPasswordDialog(QDialog):
         """The password, once. The dialog keeps no copy."""
         password, self._password = self._password, ""
         return password
-
-
-class OpenEditorDialog(QDialog):
-    """Asks for the master password again and decrypts the file afresh for editing.
-    Accepted only once that has worked."""
-
-    def __init__(self, data_dir: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(f"Edit credentials — {APP_NAME}")
-        self.setMinimumWidth(MIN_WIDTH)
-        font = self.font()
-        font.setPointSize(UI_POINT_SIZE)
-        self.setFont(font)
-
-        self._data_dir = data_dir
-        self._opened: tuple[store.Loaded, str] | None = None
-        note = QLabel(
-            "The editor shows every password in the file. Enter the master password to open it:"
-        )
-        note.setWordWrap(True)
-        self._field = password_field("Master password")
-        self._message = QLabel()
-        self._message.setTextFormat(Qt.TextFormat.PlainText)
-        self._message.setWordWrap(True)
-
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
-        buttons.setStyleSheet(BUTTON_STYLE)
-        edit = buttons.addButton("Edit", QDialogButtonBox.ButtonRole.AcceptRole)
-        assert edit is not None
-        buttons.accepted.connect(self._open)
-        buttons.rejected.connect(self.reject)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(10)
-        layout.addWidget(note)
-        layout.addWidget(self._field)
-        layout.addWidget(self._message)
-        layout.addStretch(1)
-        layout.addWidget(buttons)
-        # Not before: see NewPasswordDialog.
-        edit.setDefault(True)
-        self._field.setFocus()
-        apply_frame(self)
-
-    def _open(self) -> None:
-        password = take_text(self._field)
-        issue = password_problem(password)
-        if issue:
-            self._message.setText(issue)
-            return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            self._opened = store.load(self._data_dir, password), password
-        except (GpgError, store.StoreError) as exc:
-            self._message.setText(str(exc))
-            self._field.setFocus()
-            return
-        finally:
-            QApplication.restoreOverrideCursor()
-        self.accept()
-
-    def done(self, result: int) -> None:
-        self._field.setText("")
-        super().done(result)
-
-    def take(self) -> tuple[store.Loaded, str]:
-        """The file and the master password, once. The dialog keeps neither."""
-        opened, self._opened = self._opened, None
-        assert opened is not None
-        return opened
