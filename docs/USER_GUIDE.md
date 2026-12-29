@@ -88,6 +88,8 @@ The editor opens at the entry that's selected in the list. Its service name is a
 
 ![The Edit screen: the whole file as text, with the Find bar above it](img/credexpress-edit.png)
 
+The line your cursor is on is lightly tinted across its full width, so you can see at a glance which entry you're in.
+
 Each entry is one line:
 
 ```

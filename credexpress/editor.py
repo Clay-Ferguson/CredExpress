@@ -18,6 +18,8 @@ from PyQt6.QtGui import (
     QKeyEvent,
     QKeySequence,
     QMouseEvent,
+    QPainter,
+    QPaintEvent,
     QPalette,
     QTextCharFormat,
     QTextCursor,
@@ -78,7 +80,21 @@ class SecretEdit(QPlainTextEdit):
             f" selection-color: {palette.color(QPalette.ColorRole.HighlightedText).name()}; }}"
         )
         apply_scrollbars(self, field_background(), SCROLLBAR_HANDLE)
+        self._row_color = palette.color(QPalette.ColorRole.Highlight)
+        self._row_color.setAlpha(75)
+        # Qt repaints only around the cursor when it moves, not the whole row.
+        self.cursorPositionChanged.connect(self.viewport().update)
         self.setDocument(self._new_document())
+
+    def paintEvent(self, event: QPaintEvent | None) -> None:
+        """Tint the row the cursor is in, all of it if it wraps, behind the text."""
+        row = self.blockBoundingGeometry(self.textCursor().block())
+        row.translate(0, self.contentOffset().y())
+        row.setWidth(self.viewport().width())
+        painter = QPainter(self.viewport())
+        painter.fillRect(row, self._row_color)
+        painter.end()
+        super().paintEvent(event)
 
     def inputMethodQuery(self, query: Qt.InputMethodQuery) -> Any:
         if query in input_method.HIDDEN:

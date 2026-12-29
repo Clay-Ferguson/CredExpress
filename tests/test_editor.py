@@ -36,6 +36,32 @@ class WithEditor(Clock):
         QTest.keyClick(self.edit, getattr(Key, f"Key_{letter}"), Ctrl)
 
 
+class CurrentRow(WithEditor):
+    def tinted(self):
+        """The numbers of the rows with a tint at their right end, past the text."""
+        QApplication.processEvents()
+        viewport = self.edit.viewport()
+        assert viewport is not None
+        image = viewport.grab().toImage()
+        plain = image.pixelColor(image.width() - 5, image.height() - 5)
+        rows = []
+        for number in range(self.edit.blockCount()):
+            block = self.edit.document().findBlockByNumber(number)
+            box = self.edit.blockBoundingGeometry(block).translated(self.edit.contentOffset())
+            ends = (int(box.top()) + 3, int(box.bottom()) - 3)
+            if all(image.pixelColor(image.width() - 5, y) != plain for y in ends):
+                rows.append(number)
+        return rows
+
+    def test_only_the_row_with_the_cursor_is_tinted(self):
+        self.edit.resize(400, 400)
+        self.edit.load("one\n\n" + "wrapped " * 12 + "\nlast")
+        for place, row in ((0, 0), (4, 1), (60, 2), (5, 2), (len(self.edit.text()), 3)):
+            with self.subTest(place=place):
+                self.edit.select(place, place)
+                self.assertEqual(self.tinted(), [row])
+
+
 class ExactText(WithEditor):
     def test_comes_back_exactly(self):
         odd = "tab\t\"q\" \\ é 😀 \u2028 \x0b\x0c."
