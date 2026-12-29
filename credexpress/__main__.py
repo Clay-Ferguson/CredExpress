@@ -55,6 +55,19 @@ def _print_error(text: str) -> None:
         sys.__stderr__.write(f"{APP_NAME} internal error: {text}\n")
 
 
+def _forget_exception() -> None:
+    """Drop the copy of an unhandled exception that Python keeps for debuggers.
+
+    Python sets these just before it calls the exception hook. They hold on to every
+    variable of the functions that failed until the next such exception, so after an
+    error while unlocking or saving, the master password and the decrypted text would
+    still be there after locking.
+    """
+    # Set, not deleted, because Python 3.11 has no last_exc.
+    for name in ("last_type", "last_value", "last_traceback", "last_exc"):
+        setattr(sys, name, None)
+
+
 def _report_unhandled(
     kind: type[BaseException], value: BaseException, trace: TracebackType | None
 ) -> None:
@@ -62,15 +75,22 @@ def _report_unhandled(
 
     PyQt6 aborts the whole process when a Python exception leaves a slot and no
     `sys.excepthook` has been installed, which would lose unsaved edits.
+
+    Nothing may escape from here. If something does, Python prints the original
+    exception itself, with its message.
     """
+    _forget_exception()
     text = describe(kind, trace)
     _print_error(text)
     if QApplication.instance() is not None:
-        messages.critical(
-            None,
-            f"{APP_NAME} — internal error",
-            f"Something went wrong inside {APP_NAME}.\n\n{text}",
-        )
+        try:
+            messages.critical(
+                None,
+                f"{APP_NAME} — internal error",
+                f"Something went wrong inside {APP_NAME}.\n\n{text}",
+            )
+        except Exception as exc:
+            _print_error(describe(type(exc), exc.__traceback__))
 
 
 def _report_unraisable(unraisable: object) -> None:

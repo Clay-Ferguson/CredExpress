@@ -60,6 +60,8 @@ Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `ico
 1. **Secrets never go into a file, a command line, an environment variable, a log, stdout or stderr.** When the app is started from its icon, stderr can end up in the system journal on disk.
 
 2. **Error reports never contain an exception's message.** A message can quote the data that caused it. `describe()` in `__main__.py` gives only the type, file names and line numbers. Where an exception is replaced by a safe one, it is raised `from None`, because the original may hold the decrypted text.
+   - **Nothing may escape from `_report_unhandled()`.** If the error box itself fails, Python prints the original exception, message included (tested).
+   - **Python keeps the last unhandled exception,** and with it every variable of the functions that failed. After an error while unlocking, the master password and the text were still there after locking (tested). So `_forget_exception()` drops it.
 
 3. **All of `gpg`'s channels are sockets, never pipes,** and that includes stdin and stdout. Any program of the same user can open another program's pipes as `/proc/<pid>/fd/<n>`. The app is protected against that, but `gpg` can't be. With pipes, a small script read the master password at every unlock (tested). Linux doesn't let sockets be opened that way. So no `subprocess.run(input=…)`, `capture_output` or `PIPE` here.
 

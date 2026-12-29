@@ -51,26 +51,48 @@ class Errors(unittest.TestCase):
             main._report_unraisable(event)
         self.check(printed.getvalue())
 
-    def test_a_slot_that_raises_is_reported_and_does_not_end_the_app(self):
+    def run_failing_slot(self, critical):
+        """An app where a slot raises, with `critical` as the code of the error box."""
         code = (
-            "import sys\n"
+            "import gc, sys, weakref\n"
             "from PyQt6.QtCore import QTimer\n"
             "from PyQt6.QtWidgets import QApplication\n"
             "from credexpress import __main__ as main\n"
-            "main.messages.critical = lambda *args: print('dialog', args[2])\n"
+            f"def critical(*args): {critical}\n"
+            "main.messages.critical = critical\n"
             "sys.excepthook = main._report_unhandled\n"
             "app = QApplication([])\n"
-            "def slot(): raise ValueError('FAKE-secret')\n"
+            "class Secret(str): pass\n"
+            "def slot():\n"
+            "    global seen\n"
+            "    password = Secret('FAKE-secret')\n"
+            "    seen = weakref.ref(password)\n"
+            "    raise ValueError(password)\n"
+            "def later():\n"
+            "    gc.collect()\n"
+            "    print('still here,', 'dropped' if seen() is None else 'kept')\n"
+            "    app.quit()\n"
             "QTimer.singleShot(0, slot)\n"
-            "QTimer.singleShot(50, lambda: (print('still here'), app.quit()))\n"
+            "QTimer.singleShot(50, later)\n"
             "app.exec()\n"
         )
         done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0)
         self.assertIn("still here", done.stdout)
-        self.assertIn("dialog Something went wrong", done.stdout)
         self.assertIn("ValueError", done.stderr)
         self.assertNotIn("FAKE", done.stdout + done.stderr)
+        return done
+
+    def test_a_slot_that_raises_is_reported_and_does_not_end_the_app(self):
+        done = self.run_failing_slot("print('dialog', args[2])")
+        self.assertIn("dialog Something went wrong", done.stdout)
+
+    def test_the_variables_of_a_slot_that_raised_are_not_kept(self):
+        self.assertIn("dropped", self.run_failing_slot("pass").stdout)
+
+    def test_an_error_box_that_fails_does_not_print_the_message(self):
+        done = self.run_failing_slot("raise RuntimeError('FAKE-secret')")
+        self.assertIn("RuntimeError", done.stderr)
 
 
 class Startup(unittest.TestCase):
