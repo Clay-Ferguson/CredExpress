@@ -30,10 +30,11 @@ The package works on Debian-based distributions that carry `python3-pyqt6` and P
 | `/usr/lib/credexpress/` | The `credexpress` package, a copy of `windowchrome`, and `docs/`, which **Options ▸ User Guide** opens. |
 | `/usr/share/applications/credexpress.desktop` | The application-menu entry. |
 | `/usr/share/icons/hicolor/*/apps/credexpress.png` | The menu and dock icon, at every size. |
+| `/etc/apport/report-ignore/credexpress` | Tells Ubuntu's crash reporter not to save reports about `gpg`, which could contain your passwords. This covers every use of `gpg` on the computer. |
 
 PyQt6 and PyYAML aren't bundled. The package depends on the distribution's own `python3-pyqt6`, `python3-yaml` and `gpg`, which `apt` installs along with it. `uv` isn't needed.
 
-Building needs only `dpkg-deb`, which every Debian system has, and the `windowchrome` checkout described below. Before packing, the script checks that every import between modules resolves to a file that was copied, that the window icon and the User Guide are there, that fake entries are read correctly, and that the modules import (only the Qt-free ones if the build machine's `python3` has no PyQt6).
+Building needs only `dpkg-deb`, which every Debian system has, and the `windowchrome` checkout described below. Before packing, the script checks that every import between modules resolves to a file that was copied, that the window icon and the User Guide are there, that fake entries are read correctly, that crash reports are turned off for `gpg`, and that the modules import (only the Qt-free ones if the build machine's `python3` has no PyQt6).
 
 The package's Maintainer field comes from your `git config user.name` and `user.email`. Without git, or to override it, set it yourself:
 
@@ -102,7 +103,7 @@ What CredExpress does to keep secrets in its own memory:
 - **Encryption** is done entirely by `gpg`: AES-256, with the highest work factor `gpg` accepts, so that guessing the master password is slow.
 - **The clipboard** never gets the password as ordinary text. CredExpress answers each paste itself, and stops after 20 seconds or when it closes. Simply clearing the clipboard doesn't work on GNOME, which keeps its own copy of anything copied and brings it back.
 - **Other programs you run** can't read its memory, the data it exchanges with `gpg`, or the open editor through the desktop's accessibility service.
-- **Crashes** don't write its memory to disk, and error messages never quote your data.
+- **Crashes** don't write its memory to disk, and error messages never quote your data. On Ubuntu, the installed package also stops crash reports about `gpg`, which holds your passwords while it works. A system with a different crash reporter may still save those.
 - **After 5 minutes** without input it locks. Unsaved edits are kept, behind the master password.
 - **The master password** is kept in memory from unlocking until the app locks or closes, because saving needs it.
 - **Edit asks before it shows anything,** since the editor displays every password and your screen may be shared.

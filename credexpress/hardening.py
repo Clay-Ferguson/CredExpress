@@ -6,18 +6,27 @@ import ctypes
 import os
 import resource
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
 PR_SET_DUMPABLE = 4
 
 
 def disable_core_dumps() -> None:
-    """A crash must not write the app's memory, passwords included, to disk.
+    """A crash must not write the app's memory, or gpg's, to disk, passwords included.
 
     Not enough by itself. Where crashes go to a program, as on Ubuntu, Linux ignores
-    this limit. What stops those is set_memory_readable(False).
+    the limit. For the app, what stops those is set_memory_readable(False), but gpg
+    can't be protected that way.
+
+    So the filter is emptied too, which leaves nearly all memory out of any dump. gpg
+    inherits it. That covers a gpg that crashes by accident. It doesn't stop an attack,
+    because any of the user's programs can set gpg's filter back and then crash it. What
+    stops that is the package, which tells Ubuntu's crash reporter to ignore gpg.
     """
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    # A kernel built without core dumps doesn't have this file.
+    with suppress(OSError), open("/proc/self/coredump_filter", "w", encoding="ascii") as handle:
+        handle.write("0")
 
 
 def leave_accessibility_service() -> None:

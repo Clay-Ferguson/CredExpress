@@ -36,7 +36,11 @@ NO_SWAP=(systemd-run --user --scope -q --collect -p MemorySwapMax=0)
 if [[ -z "${DECRYPT_RESTARTED:-}" ]] && "${NO_SWAP[@]}" true 2>/dev/null; then
   DECRYPT_RESTARTED=1 exec "${NO_SWAP[@]}" bash "${BASH_SOURCE[0]}"
 fi
-ulimit -c 0 # no crash dumps
+# No crash dumps. Ubuntu's crash reporter ignores the limit, so the second line leaves
+# nearly all memory out of any dump, for gpg and less too. That covers accidents, not a
+# program that crashes them on purpose, because it can undo the second line first.
+ulimit -c 0
+{ echo 0 >/proc/self/coredump_filter; } 2>/dev/null
 
 # -- the file ------------------------------------------------------------------
 

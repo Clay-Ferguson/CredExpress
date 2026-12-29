@@ -21,6 +21,7 @@
 #   /usr/lib/credexpress/docs/                        the User Guide (help.DOCS_DIR)
 #   /usr/share/applications/credexpress.desktop       menu entry
 #   /usr/share/icons/hicolor/*/apps/credexpress.png   themed icon, every size
+#   /etc/apport/report-ignore/credexpress             no crash reports for gpg
 #
 # __main__ calls setDesktopFileName("credexpress") to tie the window to the desktop
 # entry, so renaming either one breaks the icon in the dock.
@@ -139,6 +140,22 @@ sed \
   "$HERE/credexpress.desktop" > "$STAGE/usr/share/applications/credexpress.desktop"
 chmod 644 "$STAGE/usr/share/applications/credexpress.desktop"
 
+# While gpg works for the app, it holds the master password and the decrypted text. Any
+# of the user's programs can crash it, and Ubuntu's crash reporter, apport, would then
+# save its memory in a file that program can read. apport skips the programs listed here,
+# and only root can change the list. It has to be readable by everyone, because apport
+# reads it as the user. Without apport, it does nothing.
+#
+# Deliberately not a conffile, although it is in /etc: every install puts it back, and
+# removing the package removes it.
+install -d -m 755 "$STAGE/etc/apport/report-ignore"
+cat > "$STAGE/etc/apport/report-ignore/$PACKAGE" <<'EOF'
+# Installed by the credexpress package. A crash report for gpg could contain the
+# master password and every password in the credential file.
+/usr/bin/gpg
+EOF
+chmod 644 "$STAGE/etc/apport/report-ignore/$PACKAGE"
+
 # -- smoke test ----------------------------------------------------------------
 
 # A file the copy missed installs cleanly and fails on first launch, so the
@@ -151,7 +168,8 @@ chmod 644 "$STAGE/usr/share/applications/credexpress.desktop"
 #
 #   - every import inside the staged packages names a file that was staged;
 #   - the window icon and the User Guide are there, with every file the guide links to,
-#     and fake entries are read correctly;
+#     fake entries are read correctly, and crash reports are turned off for the gpg
+#     that the app runs;
 #   - the modules import: all of them where /usr/bin/python3 has PyQt6, and
 #     otherwise only the Qt-free ones.
 [ -x /usr/bin/python3 ] || die "/usr/bin/python3 not found; it is needed to check the staged files (apt install python3)."
@@ -209,6 +227,12 @@ parsed = parse('# heading\n>Fake Service, user, p,w "x" \\\n>malformed\n')
 found = [(entry.service, entry.username, entry.password) for entry in parsed.entries]
 if found != [("Fake Service", "user", 'p,w "x" \\')] or parsed.malformed != (3,):
     problems.append("entries.parse() did not read the fake entries correctly")
+
+from credexpress.gpg import GPG
+
+ignored = lib.parents[2] / "etc" / "apport" / "report-ignore" / "credexpress"
+if not ignored.is_file() or GPG not in ignored.read_text(encoding="utf-8").splitlines():
+    problems.append(f"etc/apport/report-ignore/credexpress is missing or does not list {GPG}")
 
 try:
     import PyQt6.QtWidgets  # noqa: F401

@@ -66,6 +66,8 @@ Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `ico
 4. **The app's memory is closed to other programs,** with `prctl(PR_SET_DUMPABLE, 0)`. This also stops crashes from being saved: `RLIMIT_CORE` is set to 0 too, but Linux ignores it where crashes are piped to a program, as on Ubuntu (tested).
    - While it is on, the desktop portal refuses requests from the app (tested), and the portal provides GNOME's folder chooser. So `main()` turns it on after `QApplication` exists and startup Settings is done, and before the first password prompt.
    - Settings lifts it while open, **but only if no password has been typed since the app started** (`UnlockPage.password_seen`). Python and Qt don't erase what they free: the whole decrypted text was still in memory after locking, and a crash with Settings open passed it to Ubuntu's crash reporter (tested). After that point, Settings uses Qt's own folder chooser instead.
+   - `gpg` can't be protected this way, and any of the user's programs can crash it while its memory holds the master password and the text (tested). Ubuntu's crash reporter, apport, would save that where the user's programs can read it. **What stops this is the package's entry in `/etc/apport/report-ignore/`,** which only root can change. It has to be readable by everyone, because apport reads it as the user. It does nothing for other crash reporters.
+   - `disable_core_dumps()` also empties `/proc/self/coredump_filter`, which `gpg` inherits. That is only for accidental crashes and for running from the checkout, because any of the user's programs can set it back on a running `gpg` (tested). Setting `RLIMIT_CORE` to 1, which makes Linux skip crash reporters, doesn't work either, because `gpg` sets it to 0 itself (tested).
 
 5. **The app stays off the accessibility service.** `AT_SPI_BUS_ADDRESS` is set to an address that doesn't exist, before `QApplication`. Otherwise any of the user's programs can turn that service on and read every password in the open editor (tested). The cost is that screen readers can't read the app. The user knows this.
 
@@ -140,6 +142,7 @@ Do this after any change to `gpg.py`, `clipboard.py`, `hardening.py`, `input_met
 | Spying on `gpg` | From another process, open `/proc/<gpg pid>/fd/*` during an unlock | "No such device or address" |
 | Memory | Read `/proc/<pid>/environ` as the same user, on each screen | "Permission denied", except in Settings before any password was typed |
 | Crash | `kill -SEGV` while editing, and with Settings open after an unlock | Nothing readable left, nothing new in `/var/crash` |
+| Crash of `gpg` | With the package installed, `kill -ABRT` a `/usr/bin/gpg` that holds fake data. Not `-SEGV`, which `gpg` catches | Nothing new in `/var/crash`, and `/var/log/apport.log` says it was ignored |
 | Password remembered | After quitting, `gpg --batch --pinentry-mode cancel -d` on the file | Fails |
 | Swap | The installed app's `memory.swap.max`, in its cgroup | `0` |
 | Permissions | After saving | `creds.md.gpg` and backups 0600, a new `bak/` 0700 |

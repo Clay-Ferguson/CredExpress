@@ -4,11 +4,13 @@ import unittest
 
 # In a process of its own, since both protections apply to the whole process.
 CODE = """
-import os, resource
+import os, resource, subprocess
 from credexpress import hardening
 owner = lambda: os.stat("/proc/self/environ").st_uid
 hardening.disable_core_dumps()
 print(resource.getrlimit(resource.RLIMIT_CORE))
+# Read by another program, because what matters is that gpg inherits it.
+print(int(subprocess.check_output(["cat", "/proc/self/coredump_filter"]), 16))
 hardening.set_memory_readable(False)
 print(owner() == os.getuid())
 with hardening.memory_readable():
@@ -27,9 +29,9 @@ class Hardening(unittest.TestCase):
             [sys.executable, "-c", CODE], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
         ) as child:
             assert child.stdin is not None and child.stdout is not None
-            lines = [child.stdout.readline().strip() for _ in range(5)]
+            lines = [child.stdout.readline().strip() for _ in range(6)]
             try:
-                self.assertEqual(lines, ["(0, 0)", "False", "True", "False", "b'x'"])
+                self.assertEqual(lines, ["(0, 0)", "0", "False", "True", "False", "b'x'"])
                 # As another of the user's programs would try it.
                 for name in ("environ", "mem"):
                     with self.subTest(name), self.assertRaises(PermissionError):
