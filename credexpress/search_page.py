@@ -42,7 +42,6 @@ def _line_numbers(lines: tuple[int, ...]) -> str:
 
 class SearchPage(QWidget):
     edit_requested = pyqtSignal()
-    lock_requested = pyqtSignal()
 
     def __init__(self, clipboard: SecretClipboard, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -93,8 +92,6 @@ class SearchPage(QWidget):
         self._password_button.clicked.connect(self._copy_password)
         self._edit_button = button("Edit")
         self._edit_button.clicked.connect(self.edit_requested)
-        self._lock_button = button("Lock")
-        self._lock_button.clicked.connect(self.lock_requested)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
@@ -102,7 +99,6 @@ class SearchPage(QWidget):
         buttons.addWidget(self._password_button)
         buttons.addStretch(1)
         buttons.addWidget(self._edit_button)
-        buttons.addWidget(self._lock_button)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

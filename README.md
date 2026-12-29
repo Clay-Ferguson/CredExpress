@@ -92,7 +92,7 @@ What CredExpress does to keep secrets in its own memory:
 - **Other programs you run** can't read its memory, the data it exchanges with `gpg`, or the open editor through the desktop's accessibility service.
 - **Crashes** don't write its memory to disk, and error messages never quote your data.
 - **After 5 minutes** without input it locks. Unsaved edits are kept, behind the master password.
-- **The master password** is kept in memory from unlocking until locking, because saving needs it.
+- **The master password** is kept in memory from unlocking until the app locks or closes, because saving needs it.
 - **Edit asks before it shows anything,** since the editor displays every password and your screen may be shared.
 - **It makes no network connections**, and shows no notifications.
 

@@ -104,10 +104,16 @@ class Opening(Editing):
         self.assertIs(self.shown(), self.search)
         self.assert_nothing_kept()
         # What the message says to do.
-        self.search._lock_button.click()
-        self.unlock("another FAKE password")
-        self.open()
-        self.assertEqual(self.edit.text(), "# theirs\n")
+        self.assertIn("Close CredExpress and open it again", problem)
+        self.assertTrue(self.window.close())
+        again = MainWindow(Settings(self.dir, True))
+        self.addCleanup(again.deleteLater)
+        self.addCleanup(again._edit_lock.release)
+        again._unlock_page._field.setText("another FAKE password")
+        again._unlock_page._unlock_button.click()
+        with mock.patch.object(messages, "warning", return_value=Button.Yes):
+            again._search_page._edit_button.click()
+        self.assertEqual(again._edit_page._edit.text(), "# theirs\n")
 
     def test_a_file_that_is_gone(self):
         self.page._cancel()

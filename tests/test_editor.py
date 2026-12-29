@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from PyQt6.QtCore import QMimeData, QPointF, Qt
+from PyQt6.QtCore import QMimeData, QPoint, QPointF, Qt
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
@@ -148,6 +148,30 @@ class Copying(WithEditor):
         )
         self.edit.mousePressEvent(event)
         self.assertFalse(self.edit.textCursor().hasSelection())
+
+
+class Clicking(WithEditor):
+    def setUp(self):
+        super().setUp()
+        # Not a whole number of lines high, so that the last one is partly in view.
+        self.edit.resize(600, 407)
+        self.edit.load("\n".join(f"line {n} " + "word " * (n % 60) for n in range(1000)))
+
+    def test_a_click_after_scrolling_lands_where_it_was_made(self):
+        view, bar = self.edit.viewport(), self.edit.verticalScrollBar()
+        for selected in (0, 4):
+            for y in (100, view.height() - 2):
+                with self.subTest(selected=selected, y=y):
+                    self.edit.select(0, selected)
+                    bar.setValue(bar.maximum() // 2)
+                    app.processEvents()
+                    point = QPoint(100, y)
+                    wanted = self.edit.cursorForPosition(point)
+                    self.assertGreater(wanted.blockNumber(), 100)
+                    QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=point)
+                    self.assertEqual(self.edit.textCursor().position(), wanted.position())
+                    self.assertFalse(self.edit.textCursor().hasSelection())
+                    self.assertTrue(view.rect().contains(self.edit.cursorRect().center()))
 
 
 class Finding(WithEditor):

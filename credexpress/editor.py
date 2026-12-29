@@ -197,15 +197,23 @@ class SecretEdit(QPlainTextEdit):
 
         Qt removes dragged text from the editor when it is dropped on another app, and
         that app would have been given nothing, so the text would simply be gone.
+
+        The view must not move before Qt handles the press, or the press lands on
+        another line. setTextCursor() scrolls to the cursor, so the cursor goes to where
+        the press is, not back to where it was, which may be far away. That can still
+        scroll a little, for a line only partly in view, so the scrolling is undone.
         """
         if (
             event is not None
             and event.button() == Qt.MouseButton.LeftButton
             and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+            and self.textCursor().hasSelection()
         ):
-            cursor = self.textCursor()
-            cursor.clearSelection()
-            self.setTextCursor(cursor)
+            bar = self.verticalScrollBar()
+            assert bar is not None
+            top = bar.value()
+            self.setTextCursor(self.cursorForPosition(event.position().toPoint()))
+            bar.setValue(top)
         super().mousePressEvent(event)
 
 

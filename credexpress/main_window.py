@@ -50,7 +50,6 @@ class MainWindow(QMainWindow):
         self._unlock_page = UnlockPage(settings.data_dir)
         self._unlock_page.unlocked.connect(self._unlocked)
         self._search_page = SearchPage(self._clipboard)
-        self._search_page.lock_requested.connect(self.lock)
         self._search_page.edit_requested.connect(self._start_editing)
         self._edit_page = EditPage(self._clipboard)
         self._edit_page.finished.connect(self._finish_editing)
@@ -115,6 +114,9 @@ class MainWindow(QMainWindow):
 
         Unsaved edits are the exception. They and the master password stay in memory,
         out of sight, until the right password brings them back.
+
+        Only the idle lock does this. There is no button for it, because the user closes
+        the app instead, which drops everything too.
         """
         self._close_dialogs()
         self._password = ""
@@ -223,7 +225,7 @@ class MainWindow(QMainWindow):
         except WrongPassword:
             return (
                 "The credential file has been replaced by one with a different master "
-                "password. Click Lock, then unlock it with that password."
+                f"password. Close {APP_NAME} and open it again, then use that password."
             )
         except (GpgError, store.StoreError) as exc:
             return str(exc)

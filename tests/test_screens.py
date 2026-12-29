@@ -173,7 +173,7 @@ class Searching(WithWindow):
 
     def test_locking_drops_everything(self):
         QTest.keyClicks(self.search._search, "bank")
-        self.search._lock_button.click()
+        self.window._idle.idle.emit()
         self.assertFalse(self.unlocked())
         self.assertEqual((self.rows(), self.search._search.text()), ([], ""))
         self.assertEqual((self.search._entries, self.search._shown), ((), []))

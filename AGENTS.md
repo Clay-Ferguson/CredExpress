@@ -118,7 +118,8 @@ Known limits, which the docs state and should go on stating: root can read the m
 - **Edit doesn't ask for the master password.** The user decided this. `MainWindow._password` keeps it from unlocking until locking or closing, which gives away little more than the unlocked entries, kept as long. While unsaved edits are locked away, only `EditPage` has it.
 - **Settings can only be opened from the Unlock screen,** and not while unsaved edits are waiting behind it. The rest of the time its menu item is greyed out (`_allow_settings()`).
 - **The User Guide is an ordinary window that stays open when the app locks,** because it holds nothing secret. It closes with the main window.
-- **Locking leaves a copied password pasteable** until its 20 seconds are up. Closing doesn't.
+- **There is no Lock button.** The user decided this, because closing the app does the same job. Locking happens only after 5 minutes without input (`idle.py`), and has to stay: it covers forgetting to close the app, and it keeps unsaved edits.
+- **Locking leaves a copied password alone,** which by then has long been withdrawn. Closing withdraws it at once.
 - **An unencrypted `creds.md` in the data folder is named in a warning,** but never read or deleted.
 - **The list of entries that may contain stray quoting is shown once per data folder,** and recorded as `quoting_checked`.
 - **The data folder is never created on demand.** The folder chooser can create one.

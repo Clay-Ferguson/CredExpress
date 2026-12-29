@@ -74,7 +74,6 @@ Then click into the other app and paste. The line at the bottom tells you what w
 
 - **You have 20 seconds.** After that, pasting gives nothing. Copy it again if you need more time.
 - **Closing CredExpress ends it at once,** so paste before you close.
-- **Locking doesn't.** You can copy, lock and still paste until the 20 seconds are up.
 - **Copying something else** in another app is fine. CredExpress never wipes what other apps have copied.
 
 A username shown as "none" means the entry doesn't have one.
@@ -126,7 +125,9 @@ Click **Save**. The file is encrypted and saved, the editor closes, and you're b
 
 ## Locking
 
-Click **Lock** when you step away. While CredExpress is unlocked, anyone at your computer can copy your passwords, or see them all with **Edit**. CredExpress also locks by itself after 5 minutes without any typing or mouse movement in its windows. Time your computer spends asleep counts too.
+Close CredExpress when you're done with it, or when you step away. While it's unlocked, anyone at your computer can copy your passwords, or see them all with **Edit**. The next time you open it, it asks for your master password again.
+
+In case you forget, CredExpress locks by itself after 5 minutes without any typing or mouse movement in its windows. Time your computer spends asleep counts too. To carry on, enter your master password.
 
 If it locks while you have unsaved changes, they aren't lost. The screen says **Locked with unsaved changes**, and your master password brings them back. If you try to close CredExpress in that state, it warns you, because closing would lose them.
 
@@ -172,7 +173,7 @@ It takes care to keep your passwords in its own memory and nowhere else, but som
 
 - **Someone with administrator (root) access** to your computer can get at the passwords while CredExpress is unlocked.
 - **A harmful program running under your account** could imitate CredExpress and ask for your master password.
-- **Hibernating** writes memory to disk, including anything that was unlocked. Lock or close CredExpress first, or use an encrypted disk. Closing is safer, because traces can stay in memory after locking.
+- **Hibernating** writes memory to disk, including anything that was unlocked. Close CredExpress first, or use an encrypted disk. The automatic lock isn't enough, because traces can stay in memory after it.
 - **Clipboard history tools** may keep a password you copied, and some apps remember what was pasted into them.
 - **Screen readers can't read CredExpress.** The service they rely on would let any program read the open editor, so CredExpress stays off it.
 
@@ -186,6 +187,6 @@ This version also can't change the master password, generate passwords, import f
 - **"… was changed by something else after it was opened."** Another program, such as a sync tool, replaced the file while you were editing. Nothing was saved, so the other version is safe, and your text is still in the editor. Note which entries you changed, click **Cancel** and discard, then click **Edit** again and make the changes in the new version.
 - **"The credentials are being edited in another window."** Only one editor can be open at a time. Close the other CredExpress window's editor first.
 - **"The file contains characters that the editor would change"** The file holds something the editor can't show faithfully, so it isn't opened for editing. Searching and copying still work.
-- **"The credential file has been replaced by one with a different master password."** This can appear when you click **Edit**, if another program replaced the file after you unlocked it. Click **Lock**, then unlock it with the password that belongs to the new file.
+- **"The credential file has been replaced by one with a different master password."** This can appear when you click **Edit**, if another program replaced the file after you unlocked it. Close CredExpress and open it again, then enter the password that belongs to the new file.
 - **"Not saved"** The message says why. Your credential file wasn't replaced, and your text is still in the editor.
 - **"CredExpress — internal error"** This is a bug in CredExpress itself. The details never include your data, so they're safe to pass on. If you were editing, your text is still there to save.
