@@ -98,7 +98,7 @@ Known limits, which the docs state and should go on stating: root can read the m
 - **Plain `gpg -d` must always open what the app writes,** and the app must open files made with plain `gpg -c`.
 - **What is copied is exactly what is written.** No quoting, no escaping, and only spaces and tabs are trimmed. `strip()` and `splitlines()` are deliberately not used in `entries.py`, because they also act on characters that can be part of a password.
 - **Never use `toPlainText()` on the editor.** It turns non-breaking spaces into ordinary ones. `SecretEdit.text()` uses `toRawText()`. After loading, the text is read back and compared, and the file isn't opened for editing if it differs.
-- **CRLF to LF is the only change ever made to the text.** Anything that isn't valid UTF-8 is refused, not repaired.
+- **Line endings are the only thing ever changed in the text.** CRLF and a lone CR both become LF, because the editor can't hold a CR (tested). Anything that isn't valid UTF-8 is refused, not repaired.
 - **The order of steps in `store.save()` matters.** Compare with the file on disk, encrypt, decrypt again and compare, write a temporary file (encrypted, mode 0600), back up, compare with the disk again, replace. A failure at any point leaves the original in place. Unlike Postit's notes, this must stay atomic.
 - **Backups are never overwritten or deleted,** and permissions are never changed on anything the app didn't create.
 - **In the editor, pasting the app's own copy bypasses the clipboard rules** (`inside_text()`), and keeps working after 20 seconds. Outside requests are refused while the editor has focus, so text that was cut would otherwise be lost.
