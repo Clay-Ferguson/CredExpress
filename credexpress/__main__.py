@@ -16,13 +16,9 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QDialog
 
 from . import APP_NAME, hardening, messages
-from .config import DATA_DIR, Settings, load_settings, problem
+from .config import ICON, Settings, load_settings, problem
 from .main_window import MainWindow
 from .settings_dialog import SettingsDialog
-
-# The window's own icon. An installed copy also gets its dock icon from the themed
-# icons the .deb installs; a checkout run has only this.
-ICON = os.path.join(DATA_DIR, "credexpress.png")
 
 
 def ensure_settings() -> Settings | None:
@@ -100,6 +96,8 @@ def main() -> int:
     app.setApplicationName(APP_NAME)
     # applicationDisplayName is deliberately NOT set: Qt appends it to every window
     # title that isn't exactly it. Each window spells out its own full title.
+    # The window's own icon. An installed copy also gets its dock icon from the themed
+    # icons the .deb installs; a checkout run has only this.
     if os.path.isfile(ICON):
         app.setWindowIcon(QIcon(ICON))
 

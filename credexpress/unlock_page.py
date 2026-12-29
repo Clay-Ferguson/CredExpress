@@ -4,13 +4,46 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QIcon, QPainter, QPaintEvent
+from PyQt6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from . import APP_NAME, store
+from .config import ICON
 from .gpg import DamagedFile, GpgError, password_problem
 from .password_dialog import NewPasswordDialog, password_field, take_text
 from .style import button
+
+# The logo's width and height on the screen, where there is room for it. The file has
+# twice as many pixels, which keeps it sharp on a high-resolution display.
+LOGO_SIZE = 128
+
+
+class _Logo(QWidget):
+    """The app's logo, centered. In a small window it shrinks, down to nothing, where a
+    QLabel would keep its size and cut off the warning about an unencrypted file."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._icon = QIcon(ICON)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+
+    def sizeHint(self) -> QSize:
+        return QSize(LOGO_SIZE, LOGO_SIZE)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, 0)
+
+    def paintEvent(self, a0: QPaintEvent | None) -> None:
+        # Keeps the picture's shape, and centers it.
+        self._icon.paint(QPainter(self), self.rect())
 
 
 def _label() -> QLabel:
@@ -35,6 +68,7 @@ class UnlockPage(QWidget):
         # Whether a password has been typed here since the app started, right or wrong.
         self.password_seen = False
 
+        self._logo = _Logo()
         self._caption = _label()
         self._field = password_field("Master password")
         self._field.returnPressed.connect(self._unlock)
@@ -56,6 +90,8 @@ class UnlockPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
         layout.addWidget(self._plain_warning)
+        layout.addStretch(1)
+        layout.addWidget(self._logo)
         layout.addStretch(1)
         layout.addWidget(self._caption)
         layout.addWidget(self._field)

@@ -192,7 +192,7 @@ for package in ("credexpress", "windowchrome"):
                         problems.append(f"{where}: import {name}")
 
 if not (lib / "credexpress" / "data" / "credexpress.png").is_file():
-    problems.append("credexpress/data/credexpress.png is missing (__main__ reads it)")
+    problems.append("credexpress/data/credexpress.png is missing (the window icon and the Unlock screen use it)")
 
 if not (lib / "docs" / "USER_GUIDE.md").is_file():
     problems.append("docs/USER_GUIDE.md is missing (help.DOCS_DIR opens it)")

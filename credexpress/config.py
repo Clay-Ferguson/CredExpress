@@ -18,6 +18,8 @@ CONFIG_PATH = os.path.expanduser("~/.config/credexpress/credexpress-config.yaml"
 # Files the program reads at run time, kept inside the package so they travel with
 # it: the same place in a checkout and under /usr/lib/credexpress.
 DATA_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "data")
+# The app's logo: the window's own icon, and the picture on the Unlock screen.
+ICON = os.path.join(DATA_DIR, "credexpress.png")
 
 HEADER = "# CredExpress configuration. Edit here or from Options > Settings.\n"
 
