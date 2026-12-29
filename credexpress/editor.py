@@ -43,6 +43,9 @@ from .style import SCROLLBAR_HANDLE, field_background, field_border, field_style
 # proportional one at the same point size.
 TEXT_POINT_SIZE = 16
 
+# In pixels. Qt's own is 1, which is hard to see.
+CURSOR_WIDTH = 3
+
 # Every match is marked in this color, on light and dark themes alike.
 MATCH_BACKGROUND = QColor("#f6d32d")
 MATCH_TEXT = QColor("#000000")
@@ -105,7 +108,10 @@ class SecretEdit(QPlainTextEdit):
         """An empty document that belongs to this widget. Qt deletes the one it makes
         itself as soon as another takes its place, which `put_away()` depends on."""
         document = QTextDocument(self)
-        document.setDocumentLayout(QPlainTextDocumentLayout(document))
+        layout = QPlainTextDocumentLayout(document)
+        # Set here because it belongs to the document, not to the widget.
+        layout.setCursorWidth(CURSOR_WIDTH)
+        document.setDocumentLayout(layout)
         document.setDefaultFont(self.font())
         return document
 

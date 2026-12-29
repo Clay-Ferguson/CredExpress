@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QApplication
 
 from credexpress import clipboard
 from credexpress.clipboard import CLEAR_SECONDS, SecretClipboard, SecretText
-from credexpress.editor import FindField, SecretEdit
+from credexpress.editor import CURSOR_WIDTH, FindField, SecretEdit
 
 from .test_clipboard import Clock, paste
 
@@ -60,6 +60,14 @@ class CurrentRow(WithEditor):
             with self.subTest(place=place):
                 self.edit.select(place, place)
                 self.assertEqual(self.tinted(), [row])
+
+
+class Cursor(WithEditor):
+    def test_it_stays_thick(self):
+        for step in (lambda: self.edit.load("one"), self.edit.put_away, self.edit.bring_back,
+                     self.edit.clear_all):
+            step()
+            self.assertEqual(self.edit.cursorWidth(), CURSOR_WIDTH)
 
 
 class ExactText(WithEditor):

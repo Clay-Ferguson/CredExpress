@@ -73,7 +73,7 @@ A failure at any point leaves the credential file as it was, and your text still
 
 ## Settings
 
-There is one setting, the folder that holds `creds.md.gpg`. CredExpress asks for it on first run, and again if the folder disappears. To change it, use **Options ▸ Settings** on the Unlock screen. It is stored in `~/.config/credexpress/credexpress-config.yaml`, which never holds a secret:
+There is one setting, the folder that holds `creds.md.gpg`. CredExpress asks for it on first run, and again if the folder disappears. To change it, use **Options ▸ Settings**. On the Unlock screen the change applies at once. While your credentials are unlocked, or unsaved changes are waiting, it takes effect the next time CredExpress starts. The setting is stored in `~/.config/credexpress/credexpress-config.yaml`, which never holds a secret:
 
 ```yaml
 # CredExpress configuration. Edit here or from Options > Settings.

@@ -30,7 +30,7 @@ from .style import SCROLLBAR_HANDLE, button, field_background, field_style
 # These move through the list even while the search field has focus.
 LIST_KEYS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown)
 
-IDLE_STATUS = "Enter copies the selected password."
+IDLE_STATUS = "ENTER copies the selected password to clipboard"
 
 
 def _line_numbers(lines: tuple[int, ...]) -> str:

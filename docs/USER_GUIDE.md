@@ -50,7 +50,7 @@ The new file holds only a short explanation of the format. Unlock it, then click
 
 Type your master password and press **Enter**, or click **Unlock**. CredExpress remembers the master password until it locks or closes, because saving your changes needs it.
 
-To use a different folder, choose **Options ▸ Settings** from the menu bar. It's only available on this screen, and is greyed out while your passwords are open or unsaved changes are waiting. Changing the folder doesn't move your file.
+To use a different folder, choose **Options ▸ Settings** from the menu bar. On this screen, the change applies right away. If your passwords are open, or unsaved changes are waiting, CredExpress keeps using the current folder and switches the next time you start it. Changing the folder doesn't move your file.
 
 ## The Menus
 

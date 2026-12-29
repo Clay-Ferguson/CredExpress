@@ -28,6 +28,11 @@ app = QApplication.instance() or QApplication([])
 Key = Qt.Key
 
 
+def settings_item(window):
+    options = window.menuBar().actions()[1].menu()
+    return next(item for item in options.actions() if item.text() == "&Settings")
+
+
 class WithWindow(WithDataDir):
     def setUp(self):
         super().setUp()
@@ -221,7 +226,7 @@ class SettingsScreen(WithWindow):
             mock.patch.object(hardening, "set_memory_readable", events.append),
             mock.patch.object(SettingsDialog, "exec", run),
         ):
-            self.window._settings_action.trigger()
+            settings_item(self.window).trigger()
         return events
 
     def test_memory_is_readable_only_while_it_is_open(self):
@@ -257,11 +262,14 @@ class SettingsScreen(WithWindow):
                 # The desktop's own chooser would fail.
                 self.assertFalse(self.native)
 
-    def test_choosing_another_folder(self):
+    def choose_another(self):
+        """Save another folder in Settings. The folder, and what the dialog said."""
         other = os.path.join(self.dir, "other")
-        os.mkdir(other)
+        os.makedirs(other, exist_ok=True)
+        said = []
 
         def choose(dialog):
+            said.extend(label.text() for label in dialog.findChildren(QLabel))
             dialog._folder.setText("/nonexistent")
             self.assertFalse(dialog._save_button.isEnabled())
             dialog._folder.setText(other)
@@ -270,6 +278,35 @@ class SettingsScreen(WithWindow):
 
         self.open(choose)
         self.assertEqual(config.load_settings()[0], Settings(other, False))
+        return other, " ".join(said)
+
+    def test_while_unlocked_another_folder_waits_for_the_next_start(self):
+        self.unlock()
+        self.search._search.setFocus()
+        _, said = self.choose_another()
+        self.assertIn("next time you start", said)
+        self.assertTrue(self.unlocked())
+        self.assertIs(self.window.focusWidget(), self.search._search)
+        self.assertEqual(self.window._settings.data_dir, self.dir)
+        # Locking isn't a restart.
+        self.window.lock()
+        self.assertIn(self.path, self.unlock_page._caption.text())
+        self.unlock()
+        self.assertTrue(self.unlocked())
+
+    def test_the_quoting_check_does_not_undo_a_waiting_folder(self):
+        self.unlock()
+        other, _ = self.choose_another()
+        self.window.lock()
+        self.window._settings = Settings(self.dir, False)
+        with mock.patch.object(main_window.messages, "listing") as listing:
+            self.unlock()
+        listing.assert_called_once()
+        self.assertEqual(config.load_settings()[0], Settings(other, False))
+
+    def test_choosing_another_folder(self):
+        other, said = self.choose_another()
+        self.assertNotIn("next time", said)
         self.assertIn(other, self.unlock_page._caption.text())
         self.assertTrue(self.unlock_page._create_button.isVisible())
 

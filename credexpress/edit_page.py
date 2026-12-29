@@ -45,7 +45,7 @@ class EditPage(QWidget):
         self._find.next_wanted.connect(self._find_next)
         self._find.previous_wanted.connect(self._find_previous)
         self._count = QLabel()
-        self._previous_button = button("Previous")
+        self._previous_button = button("Prev")
         self._previous_button.clicked.connect(self._find_previous)
         self._next_button = button("Next")
         self._next_button.clicked.connect(self._find_next)

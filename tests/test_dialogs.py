@@ -7,7 +7,7 @@ so these ask for GNOME's.
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox, QPushButton
+from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox, QPushButton
 
 from credexpress import config, messages
 from credexpress.config import Settings
@@ -17,6 +17,26 @@ from credexpress.settings_dialog import SettingsDialog
 
 from .helpers import WithDataDir
 from .test_screens import app
+
+
+class Height(WithDataDir):
+    # Not in EnterKey, whose stylesheet makes the text small enough to fit on one line.
+    def test_settings_never_cuts_off_its_messages(self):
+        for folder, error in ((self.dir, None), ("", None), ("", "broken " * 60)):
+            for in_use in (False, True):
+                with self.subTest(folder=folder, error=bool(error), in_use=in_use):
+                    dialog = SettingsDialog(Settings(folder), error, in_use=in_use)
+                    self.addCleanup(dialog.deleteLater)
+                    dialog.show()
+                    # Settled first, or the smallest size isn't known yet.
+                    QTest.qWait(20)
+                    # As small as it goes, which is what a desktop may make it.
+                    dialog.resize(dialog.minimumSize())
+                    QTest.qWait(20)
+                    for label in dialog.findChildren(QLabel):
+                        if label.wordWrap() and label.text():
+                            needed = label.heightForWidth(label.width())
+                            self.assertGreaterEqual(label.height(), needed, label.text())
 
 
 class EnterKey(WithDataDir):

@@ -48,6 +48,7 @@ class SettingsDialog(QDialog):
         settings: Settings,
         load_error: str | None = None,
         desktop_chooser: bool = True,
+        in_use: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -94,6 +95,15 @@ class SettingsDialog(QDialog):
         self._hint = QLabel()
         self._hint.setWordWrap(True)
         layout.addWidget(self._hint)
+        if in_use:
+            # `MainWindow._open_settings()` keeps using the current folder.
+            later = QLabel(
+                "Your credential file is in use, so a different folder takes effect the "
+                f"next time you start {APP_NAME}."
+            )
+            later.setWordWrap(True)
+            later.setContentsMargins(0, 6, 0, 6)
+            layout.addWidget(later)
         layout.addStretch(1)
 
         buttons = QDialogButtonBox(
@@ -107,8 +117,9 @@ class SettingsDialog(QDialog):
         # Not before it is in the dialog: see password_dialog.NewPasswordDialog.
         self._save_button.setDefault(True)
 
-        self._validate()
+        # The frame first, because the height set by _validate() includes it.
         apply_frame(self)
+        self._validate()
 
     def _current(self) -> Settings:
         return self._saved.with_data_dir(normalize(self._folder.text()))
@@ -117,6 +128,20 @@ class SettingsDialog(QDialog):
         issue = problem(self._current())
         self._save_button.setEnabled(issue is None)
         self._hint.setText(issue or "")
+        self._fit_height()
+
+    def _fit_height(self) -> None:
+        """Keep the window tall enough for all of its text.
+
+        Qt's own minimum height doesn't allow for text that wraps, so the window could be
+        shorter than its messages, which were then cut off at the top and bottom. At the
+        smallest width they need the most lines, so that height is enough at any width.
+        """
+        layout = self.layout()
+        assert layout is not None
+        # The first is meaningless while no label has text that wraps.
+        wrapped = layout.totalHeightForWidth(MIN_WIDTH)
+        self.setMinimumHeight(max(wrapped, layout.totalMinimumSize().height()))
 
     def settings(self) -> Settings:
         """What was saved, or what the dialog opened with if it was cancelled."""

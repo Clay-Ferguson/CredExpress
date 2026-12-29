@@ -66,7 +66,6 @@ class MainWindow(QMainWindow):
         self._screens.addWidget(self._unlock_page)
         self._screens.addWidget(self._search_page)
         self._screens.addWidget(self._edit_page)
-        self._screens.currentChanged.connect(self._allow_settings)
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
@@ -95,17 +94,12 @@ class MainWindow(QMainWindow):
         file_menu.addAction(exit_action)
 
         options = bar.addMenu("&Options")
-        self._settings_action = QAction("&Settings", self)
-        self._settings_action.triggered.connect(self._open_settings)
-        options.addAction(self._settings_action)
+        settings_action = QAction("&Settings", self)
+        settings_action.triggered.connect(self._open_settings)
+        options.addAction(settings_action)
         guide_action = QAction("&User Guide", self)
         guide_action.triggered.connect(lambda: show_user_guide(self))
         options.addAction(guide_action)
-
-    def _allow_settings(self) -> None:
-        """Settings is for the Unlock screen only, and stays shut there too while unsaved
-        edits wait behind it, because they belong to the folder that is set now."""
-        self._settings_action.setEnabled(self._locked() and not self._edit_page.is_open())
 
     # -- locking -----------------------------------------------------------
 
@@ -131,8 +125,9 @@ class MainWindow(QMainWindow):
         self._unlock_page.refresh()
 
     def _went_idle(self) -> None:
-        # Settings is only open while nothing is loaded, so there is nothing to lock.
-        if not self._settings_open:
+        # Locking closes every dialog. Settings opened from the Unlock screen can stay,
+        # because everything is locked already.
+        if not (self._settings_open and self._locked()):
             self.lock()
 
     def _close_dialogs(self) -> None:
@@ -276,6 +271,9 @@ class MainWindow(QMainWindow):
             if self._locked():
                 return
         self._settings = self._settings._replace(quoting_checked=True)
+        # Another folder may have been chosen for the next start. Saving would undo that.
+        if load_settings()[0].data_dir != self._settings.data_dir:
+            return
         try:
             save_settings(self._settings)
         except OSError:
@@ -283,23 +281,35 @@ class MainWindow(QMainWindow):
             pass
 
     def _open_settings(self) -> None:
-        """The memory protection is only lifted if no password has been typed yet.
+        """Always available, but a folder that is in use stays in use.
+
+        While a file is unlocked, or unsaved edits wait behind the Unlock screen, the
+        choice is only saved, for the next start. Otherwise it applies at once.
+
+        The memory protection is only lifted if no password has been typed yet.
 
         After that, what was unlocked can still be in memory, even though the app has
         dropped it: Python and Qt don't erase what they free. A program could then read
         it, and a crash would hand all of it to Ubuntu's crash reporter, which saves it
         to disk.
         """
-        # Empties the password field, in case something was typed there already.
-        self._unlock_page.refresh()
+        in_use = not self._locked() or self._edit_page.is_open()
+        # Only when it is showing, because refreshing also takes the focus.
+        if self._locked():
+            # Empties the password field, in case something was typed there already.
+            self._unlock_page.refresh()
         self._settings_open = True
         try:
             lift = not self._unlock_page.password_seen
             with hardening.memory_readable() if lift else nullcontext():
                 settings, error = load_settings()
-                dialog = SettingsDialog(settings, error, desktop_chooser=lift, parent=self)
-                if dialog.exec() == SettingsDialog.DialogCode.Accepted:
+                dialog = SettingsDialog(
+                    settings, error, desktop_chooser=lift, in_use=in_use, parent=self
+                )
+                accepted = dialog.exec() == SettingsDialog.DialogCode.Accepted
+                if accepted and not in_use:
                     self._settings = dialog.settings()
         finally:
             self._settings_open = False
-        self._unlock_page.refresh(self._settings.data_dir)
+        if self._locked():
+            self._unlock_page.refresh(self._settings.data_dir)

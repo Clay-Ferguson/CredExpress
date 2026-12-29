@@ -7,13 +7,13 @@ from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QLabel
 
-from credexpress import main_window, messages, store
+from credexpress import config, main_window, messages, store
 from credexpress.config import Settings
 from credexpress.entries import parse
 from credexpress.main_window import MainWindow
 
 from .helpers import PASSWORD, SECRET, TEXT
-from .test_screens import WithWindow
+from .test_screens import WithWindow, settings_item
 
 Key, Ctrl = Qt.Key, Qt.KeyboardModifier.ControlModifier
 Shift = Qt.KeyboardModifier.ShiftModifier
@@ -350,7 +350,6 @@ class Locking(Editing):
         self.window._idle.idle.emit()
         self.assertIs(self.shown(), self.unlock_page)
         self.assertIn("unsaved changes", self.unlock_page._caption.text())
-        self.assertFalse(self.window._settings_action.isEnabled())
         self.assertEqual(self.edit.toPlainText(), "")
         self.assertEqual((self.rows(), self.search._entries), ([], ()))
 
@@ -369,7 +368,6 @@ class Locking(Editing):
         self.assertEqual(self.on_disk(), TEXT + ADDED)
         self.assertEqual(len(self.rows()), 4)
         self.window.lock()
-        self.assertTrue(self.window._settings_action.isEnabled())
         self.assertIn("Master password for", self.unlock_page._caption.text())
         self.unlock()
         self.assertIs(self.shown(), self.search)
@@ -414,7 +412,46 @@ class Locking(Editing):
         self.lock_during(self.unlock)
         self.assertFalse(self.window._settings.quoting_checked)
 
-    def test_settings_is_left_open(self):
+    def test_settings_is_closed_when_something_is_unlocked(self):
+        self.add()
+        self.lock_during(settings_item(self.window).trigger)
+        self.unlock()
+        self.assertEqual(self.edit.text(), TEXT + ADDED)
+
+    def test_so_is_its_folder_chooser(self):
+        def browse():
+            dialog = QApplication.activeModalWidget()
+            assert isinstance(dialog, main_window.SettingsDialog)
+            dialog._browse()
+
+        QTimer.singleShot(10, browse)
+        self.lock_during(settings_item(self.window).trigger)
+        self.assert_nothing_kept()
+
+    def test_unsaved_edits_are_still_saved_where_they_came_from(self):
+        other = os.path.join(self.dir, "other")
+        os.mkdir(other)
+
+        def choose(dialog):
+            dialog._folder.setText(other)
+            dialog._save()
+            return dialog.result()
+
+        self.add()
+        self.window.lock()
+        with mock.patch.object(main_window.SettingsDialog, "exec", choose):
+            settings_item(self.window).trigger()
+        self.assertEqual(config.load_settings()[0].data_dir, other)
+        self.assertIn("unsaved changes", self.unlock_page._caption.text())
+        self.unlock()
+        self.page._save_button.click()
+        self.assertEqual(self.on_disk(), TEXT + ADDED)
+        self.assertEqual(os.listdir(other), [])
+        # Edit reads the file again, from the same folder.
+        self.assertEqual(self.open(), [QUESTION])
+        self.assertEqual(self.edit.text(), TEXT + ADDED)
+
+    def test_settings_is_left_open_on_the_unlock_screen(self):
         self.window.lock()
 
         def run(dialog):
@@ -426,7 +463,7 @@ class Locking(Editing):
             mock.patch.object(main_window.SettingsDialog, "exec", run),
             mock.patch.object(MainWindow, "lock") as lock,
         ):
-            self.window._settings_action.trigger()
+            settings_item(self.window).trigger()
             lock.assert_not_called()
             self.window._idle.idle.emit()
             lock.assert_called_once()

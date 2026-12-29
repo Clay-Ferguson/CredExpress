@@ -1,14 +1,12 @@
 """The menu bar, and the User Guide it opens."""
 
 import re
-from unittest import mock
 
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QPushButton
 from windowchrome import WindowFrame, close_markdown_windows, heading_slugs
 
 from credexpress import help as guide
-from credexpress.main_window import MainWindow
 
 from .test_editing import Button, Editing
 from .test_screens import WithWindow
@@ -35,14 +33,11 @@ class Menus(WithWindow):
         buttons = [button.text() for button in self.window.findChildren(QPushButton)]
         self.assertNotIn("Settings", buttons)
 
-    def test_settings_is_for_the_unlock_screen_only(self):
+    def test_settings_is_always_available(self):
         settings = menus(self.window)["&Options"]["&Settings"]
         self.assertTrue(settings.isEnabled())
         self.unlock()
-        self.assertFalse(settings.isEnabled())
-        with mock.patch.object(MainWindow, "_open_settings") as opened:
-            settings.trigger()
-        opened.assert_not_called()
+        self.assertTrue(settings.isEnabled())
         self.window.lock()
         self.assertTrue(settings.isEnabled())
 
