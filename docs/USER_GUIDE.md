@@ -52,6 +52,29 @@ Type your master password and press **Enter**, or click **Unlock**. CredExpress 
 
 To use a different folder, choose **Options ▸ Settings** from the menu bar. On this screen, the change applies right away. If your passwords are open, or unsaved changes are waiting, CredExpress keeps using the current folder and switches the next time you start it. Changing the folder doesn't move your file.
 
+### If you see a warning about other programs
+
+The Unlock screen may say that your computer's settings let any program you run read the master password. Linux can stop programs from reading each other's memory. Ubuntu does that from the start, but some other systems don't. CredExpress still works, but a harmful program could take your master password when you unlock.
+
+To see the setting, open a terminal and run:
+
+```bash
+cat /proc/sys/kernel/yama/ptrace_scope
+```
+
+If it says `0`, you can turn the protection on with these two commands. The first one saves the setting, and the second one applies it:
+
+```bash
+echo 'kernel.yama.ptrace_scope = 1' | sudo tee /etc/sysctl.d/99-ptrace.conf
+sudo sysctl -p /etc/sysctl.d/99-ptrace.conf
+```
+
+Then close CredExpress and open it again, and the warning is gone. If it comes back after you restart the computer, another file in `/etc/sysctl.d` is setting it to `0`.
+
+The main side effect is that debugging tools, such as `gdb` and `strace`, need `sudo` to attach to a program that's already running.
+
+If it says "No such file or directory", your system's Linux kernel doesn't have this protection turned on, and these commands can't add it.
+
 ## The Menus
 
 | Menu item | What it does |
@@ -176,7 +199,7 @@ Avoid saving the decrypted text to a file. If CredExpress finds an unencrypted `
 It takes care to keep your passwords in its own memory and nowhere else, but some things are out of its reach:
 
 - **Someone with administrator (root) access** to your computer can get at the passwords while CredExpress is unlocked.
-- **A harmful program running under your account** could imitate CredExpress and ask for your master password.
+- **A harmful program running under your account** could imitate CredExpress and ask for your master password, or slip its own code into CredExpress as it starts.
 - **Hibernating** writes memory to disk, including anything that was unlocked. Close CredExpress first, or use an encrypted disk. The automatic lock isn't enough, because traces can stay in memory after it.
 - **Clipboard history tools** may keep a password you copied, and some apps remember what was pasted into them.
 - **Screen readers can't read CredExpress.** The service they rely on would let any program read the open editor, so CredExpress stays off it.

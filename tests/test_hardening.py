@@ -1,6 +1,11 @@
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
+
+from credexpress import hardening
 
 # In a process of its own, since both protections apply to the whole process.
 CODE = """
@@ -39,3 +44,15 @@ class Hardening(unittest.TestCase):
             finally:
                 child.stdin.write("\n")
                 child.stdin.close()
+
+    def test_whether_other_programs_can_attach(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "ptrace_scope")
+            with mock.patch.object(hardening, "PTRACE_SCOPE", path):
+                # No such file: the kernel has no restriction at all.
+                self.assertTrue(hardening.programs_can_attach())
+                for value, allowed in (("0", True), ("1", False), ("2", False), ("", True)):
+                    with self.subTest(value):
+                        with open(path, "w", encoding="ascii") as handle:
+                            handle.write(f"{value}\n")
+                        self.assertIs(hardening.programs_can_attach(), allowed)

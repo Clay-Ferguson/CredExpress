@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 
 PR_SET_DUMPABLE = 4
+PTRACE_SCOPE = "/proc/sys/kernel/yama/ptrace_scope"
 
 
 def disable_core_dumps() -> None:
@@ -51,6 +52,24 @@ def set_memory_readable(readable: bool) -> None:
     if libc.prctl(PR_SET_DUMPABLE, int(readable), 0, 0, 0) != 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code))
+
+
+def programs_can_attach() -> bool:
+    """Whether Linux lets any of the user's programs attach to another, as a debugger
+    does, and so read and change its memory.
+
+    set_memory_readable(False) keeps them out of the app from then on. It can't protect
+    gpg, or the app before that, and whoever got in earlier stays in.
+
+    Ubuntu doesn't allow it, but some other systems do. Only root can change it. Without
+    the file, the kernel has no such restriction. Anything unexpected counts as allowed,
+    because a needless warning does less harm than a missing one.
+    """
+    try:
+        with open(PTRACE_SCOPE, encoding="ascii") as handle:
+            return int(handle.read()) < 1
+    except (OSError, ValueError):
+        return True
 
 
 @contextmanager

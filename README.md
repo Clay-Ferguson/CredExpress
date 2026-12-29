@@ -102,7 +102,7 @@ What CredExpress does to keep secrets in its own memory:
 
 - **Encryption** is done entirely by `gpg`: AES-256, with the highest work factor `gpg` accepts, so that guessing the master password is slow.
 - **The clipboard** never gets the password as ordinary text. CredExpress answers each paste itself, and stops after 20 seconds or when it closes. Simply clearing the clipboard doesn't work on GNOME, which keeps its own copy of anything copied and brings it back.
-- **Other programs you run** can't read its memory, the data it exchanges with `gpg`, or the open editor through the desktop's accessibility service.
+- **Other programs you run** can't read its memory, the data it exchanges with `gpg`, or the open editor through the desktop's accessibility service. For `gpg`, and for the app while it starts, that depends on the Linux setting `kernel.yama.ptrace_scope` being 1 or higher, as it is on Ubuntu. Where it isn't, the Unlock screen shows a warning, and the User Guide explains how to change it.
 - **Crashes** don't write its memory to disk, and error messages never quote your data. On Ubuntu, the installed package also stops crash reports about `gpg`, which holds your passwords while it works. A system with a different crash reporter may still save those.
 - **After 5 minutes** without input it locks. Unsaved edits are kept, behind the master password.
 - **The master password** is kept in memory from unlocking until the app locks or closes, because saving needs it.
@@ -113,7 +113,7 @@ What it can't protect against:
 
 - Anyone with root access can still get at the passwords while the app is unlocked, and so can anyone sitting at your computer.
 - The desktop and its input method see every key you type, as they do in every app.
-- A program that already runs as you could imitate CredExpress and ask for your master password.
+- A program that already runs as you could imitate CredExpress and ask for your master password, or get its own code loaded into CredExpress as it starts, for example with the `LD_PRELOAD` variable.
 - Python can't reliably erase memory, so traces can remain until the app is closed.
 - Hibernation writes memory to disk, which matters if the disk isn't encrypted.
 - A clipboard history tool may keep what it sees, and some apps remember what was pasted into them.

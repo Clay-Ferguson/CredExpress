@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from . import APP_NAME, store
+from . import APP_NAME, hardening, store
 from .config import ICON
 from .gpg import DamagedFile, GpgError, password_problem
 from .password_dialog import NewPasswordDialog, password_field, take_text
@@ -28,7 +28,7 @@ LOGO_SIZE = 128
 
 class _Logo(QWidget):
     """The app's logo, centered. In a small window it shrinks, down to nothing, where a
-    QLabel would keep its size and cut off the warning about an unencrypted file."""
+    QLabel would keep its size and cut off the warnings above it."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -74,6 +74,12 @@ class UnlockPage(QWidget):
         self._field.returnPressed.connect(self._unlock)
         self._field.textChanged.connect(self._note_password)
         self._message = _label()
+        self._attach_warning = _label()
+        self._attach_warning.setText(
+            "Warning: this computer's settings let any program you run read the master "
+            f"password while {APP_NAME} uses it. The User Guide, under Unlocking, explains "
+            "how to change that."
+        )
         self._plain_warning = _label()
         self._unlock_button = button("Unlock")
         self._unlock_button.clicked.connect(self._unlock)
@@ -89,6 +95,7 @@ class UnlockPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
+        layout.addWidget(self._attach_warning)
         layout.addWidget(self._plain_warning)
         layout.addStretch(1)
         layout.addWidget(self._logo)
@@ -133,6 +140,9 @@ class UnlockPage(QWidget):
         self._create_button.setVisible(not exists)
         self._message.setText("")
 
+        # Only a warning: the user may have a reason for the setting, and needs root to
+        # change it. Shown here because it has to be seen before the password is typed.
+        self._attach_warning.setVisible(hardening.programs_can_attach())
         plain = store.plain_file(self._data_dir)
         self._plain_warning.setVisible(plain is not None)
         self._plain_warning.setText(

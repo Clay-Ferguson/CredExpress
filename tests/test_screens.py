@@ -68,21 +68,23 @@ class Unlocking(WithWindow):
         self.assertLess(page._logo.geometry().bottom(), page._caption.geometry().top())
         self.assertLessEqual(abs(page._logo.geometry().center().x() - page.rect().center().x()), 1)
 
-    def test_logo_makes_way_for_the_warning(self):
+    def test_logo_makes_way_for_the_warnings(self):
         with open(os.path.join(self.dir, "creds.md"), "w", encoding="utf-8") as handle:
             handle.write("fake")
         # A page of its own, laid out directly: processing events here can crash on
         # windows that earlier tests left to be deleted.
-        page = unlock_page.UnlockPage(self.dir)
+        with mock.patch.object(hardening, "programs_can_attach", return_value=True):
+            page = unlock_page.UnlockPage(self.dir)
         self.addCleanup(page.deleteLater)
         layout = page.layout()
         needed = layout.heightForWidth(500) - unlock_page.LOGO_SIZE
         page.resize(500, needed)
         layout.activate()
-        warning = page._plain_warning
         self.assertEqual(page.height(), needed)
         self.assertEqual(page._logo.height(), 0)
-        self.assertGreaterEqual(warning.height(), warning.heightForWidth(500))
+        for warning in (page._attach_warning, page._plain_warning):
+            self.assertFalse(warning.isHidden())
+            self.assertGreaterEqual(warning.height(), warning.heightForWidth(500))
 
     def test_right_password(self):
         self.unlock()
@@ -117,6 +119,18 @@ class Unlocking(WithWindow):
         self.unlock_page.refresh()
         self.assertTrue(self.unlock_page._plain_warning.isVisible())
         self.assertIn("creds.md is not encrypted", self.unlock_page._plain_warning.text())
+
+    def test_warns_while_other_programs_can_attach(self):
+        for allowed in (True, False):
+            with (
+                self.subTest(allowed),
+                mock.patch.object(hardening, "programs_can_attach", return_value=allowed),
+            ):
+                self.unlock_page.refresh()
+                self.assertEqual(self.unlock_page._attach_warning.isVisible(), allowed)
+        # Only a warning.
+        self.unlock()
+        self.assertTrue(self.unlocked())
 
     def test_creating_the_file(self):
         os.unlink(self.path)

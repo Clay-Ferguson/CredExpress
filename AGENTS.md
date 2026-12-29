@@ -39,7 +39,7 @@ The app is in `credexpress/`. The modules marked "no Qt" must stay free of Qt im
 - `entries.py` (no Qt): `parse()` turns the text into entries and the numbers of unreadable lines. `Entry` hides its password when printed.
 - `store.py` (no Qt): `load()`, `create()`, `save()` with its backup, and `EditLock`, which allows one editor at a time. The kernel drops that lock when the process ends, so a crash can't leave it stuck.
 - `config.py` (no Qt): the YAML config. `problem()` is the single validity rule, shared by the startup check and the Settings dialog's Save button. Never holds a secret.
-- `hardening.py` (no Qt): core dumps, memory access, the accessibility service.
+- `hardening.py` (no Qt): core dumps, memory access, the accessibility service, and whether other programs can attach.
 - `clipboard.py`: `SecretText`, which answers each paste request itself, and `SecretClipboard`, which counts down and withdraws it.
 - `input_method.py`: what fields tell the desktop's input method, which is nothing.
 - `idle.py`: `IdleWatch`, 5 minutes without input to the app.
@@ -70,6 +70,7 @@ Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `ico
    - Settings lifts it while open, **but only if no password has been typed since the app started** (`UnlockPage.password_seen`). Python and Qt don't erase what they free: the whole decrypted text was still in memory after locking, and a crash with Settings open passed it to Ubuntu's crash reporter (tested). After that point, Settings uses Qt's own folder chooser instead.
    - `gpg` can't be protected this way, and any of the user's programs can crash it while its memory holds the master password and the text (tested). Ubuntu's crash reporter, apport, would save that where the user's programs can read it. **What stops this is the package's entry in `/etc/apport/report-ignore/`,** which only root can change. It has to be readable by everyone, because apport reads it as the user. It does nothing for other crash reporters.
    - `disable_core_dumps()` also empties `/proc/self/coredump_filter`, which `gpg` inherits. That is only for accidental crashes and for running from the checkout, because any of the user's programs can set it back on a running `gpg` (tested). Setting `RLIMIT_CORE` to 1, which makes Linux skip crash reporters, doesn't work either, because `gpg` sets it to 0 itself (tested).
+   - **`gpg`, and the app before the protection is on, depend on `kernel.yama.ptrace_scope`** being 1 or higher, as on Ubuntu. At 0, any of the user's programs can read the master password from `gpg`, and one that opened the app's memory at startup can still read and change it afterwards (tested, by exempting test processes). A missing file means the same as 0. The Unlock screen warns about both (`programs_can_attach()`), and checks again whenever it refreshes.
 
 5. **The app stays off the accessibility service.** `AT_SPI_BUS_ADDRESS` is set to an address that doesn't exist, before `QApplication`. Otherwise any of the user's programs can turn that service on and read every password in the open editor (tested). The cost is that screen readers can't read the app. The user knows this.
 
@@ -84,13 +85,13 @@ Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `ico
 
 9. **Success from `gpg` needs both exit code 0 and `DECRYPTION_OKAY`.** For an altered file, `gpg` writes the decrypted text to stdout and fails afterwards, so output alone proves nothing. For a file that was packed but never encrypted, it exits with 0 (both tested).
 
-10. **The installed launcher turns swap off** for the app with `systemd-run … MemorySwapMax=0`, and still starts where that isn't possible. It runs `python3 -I`, so that nothing in the user's environment or home folder can replace a module.
+10. **The installed launcher turns swap off** for the app with `systemd-run … MemorySwapMax=0`, and still starts where that isn't possible. It runs `python3 -I`, so that nothing in the user's environment or home folder can replace a module. That doesn't cover `LD_PRELOAD`, which the system's loader obeys before Python starts (tested).
 
 11. **The clocks use `CLOCK_BOOTTIME`,** which keeps counting while the computer sleeps. The idle lock checks the time *before* counting an event as activity. Otherwise the key press that wakes the computer would restart the clock.
 
 12. No network access, notifications, recent-file lists or saved searches.
 
-Known limits, which the docs state and should go on stating: root can read the memory; the desktop sees every key typed; a program running as the user can imitate the app; Python can't reliably erase memory; hibernation writes memory to disk; clipboard history tools and some apps keep what was pasted; screen readers don't work.
+Known limits, which the docs state and should go on stating: root can read the memory; the desktop sees every key typed; a program running as the user can imitate the app, or load code into it with `LD_PRELOAD`; Python can't reliably erase memory; hibernation writes memory to disk; clipboard history tools and some apps keep what was pasted; screen readers don't work.
 
 ## Never losing or changing a password
 
@@ -126,6 +127,7 @@ Known limits, which the docs state and should go on stating: root can read the m
 - **There is no Lock button.** The user decided this, because closing the app does the same job. Locking happens only after 5 minutes without input (`idle.py`), and has to stay: it covers forgetting to close the app, and it keeps unsaved edits.
 - **Locking leaves a copied password alone,** which by then has long been withdrawn. Closing withdraws it at once.
 - **An unencrypted `creds.md` in the data folder is named in a warning,** but never read or deleted.
+- **A loose `ptrace_scope` is only warned about,** on the Unlock screen. The app doesn't refuse to run, because the user may have a reason for the setting, and needs root to change it.
 - **The list of entries that may contain stray quoting is shown once per data folder,** and recorded as `quoting_checked`.
 - **The data folder is never created on demand.** The folder chooser can create one.
 
