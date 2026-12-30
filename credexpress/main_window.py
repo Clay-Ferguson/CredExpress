@@ -1,6 +1,6 @@
 """The main window: its menu bar, and moving between its screens.
 
-A QMainWindow, as in Crenel, and not a QDialog as in Postit: Escape closes a QDialog,
+A QMainWindow, as in Crenel, and not a QDialog: Escape closes a QDialog,
 which here could throw away edits.
 """
 

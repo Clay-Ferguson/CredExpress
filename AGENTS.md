@@ -15,7 +15,6 @@ The modules are heavily commented, and the comments record *why*. Many lines tha
 - **Never open the user's real credentials,** and don't look for the real file. `~/.config/credexpress/credexpress-config.yaml` may point at it. Use fake data in a temporary folder, with `HOME` and `GNUPGHOME` pointing at temporary folders too. The test suite does this by itself.
 - **The app and its docs must keep saying that real credentials are only for the installed package.** The installed files belong to root. This checkout can be changed by anything running as the user, and by anything in a VM that shares the folder, which would then control the program that takes the master password.
 - **Add no dependency without asking the user first.** The set is PyQt6, PyYAML, windowchrome and the `gpg` program. A new one would also need a Debian package, and an entry in `Depends:` in `packaging/build-deb.sh`.
-- **Don't edit `../Postit`, `../Crenel` or `../windowchrome` from here.** Other apps use them.
 - **Don't use git,** and don't commit or offer to. Only the human developer does that.
 - `sudo` is never used by the app. Only installing the package needs it, and the user runs that.
 
@@ -27,7 +26,7 @@ The modules are heavily commented, and the comments record *why*. Many lines tha
 ./lint.sh
 ```
 
-`start.sh` runs through `uv`; `pyproject.toml` sets `package = false`, so there is no install step and edits are live. Postit has no tests on purpose. This has them because a mistake here can leak or lose passwords. Both `./test.sh` and `./lint.sh` must stay clean, and a security fix gets a test that fails without it.
+`start.sh` runs through `uv`; `pyproject.toml` sets `package = false`, so there is no install step and edits are live. Both `./test.sh` and `./lint.sh` must stay clean, and a security fix gets a test that fails without it.
 
 The code has to run on two versions of everything: Python 3.12 and PyQt6 6.11 from `uv.lock` here, and the distribution's own when installed (Python 3.14 and PyQt6 6.10 on Ubuntu 26.04).
 
