@@ -66,9 +66,9 @@ class UnlockPage(QWidget):
     # The master password, which was right for the edits waiting behind this screen.
     edits_unlocked = pyqtSignal(object)
 
-    def __init__(self, data_dir: str, parent: QWidget | None = None) -> None:
+    def __init__(self, path: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._data_dir = data_dir
+        self._path = path
         self._check_edits: Callable[[str], bool] | None = None
         # Whether a password has been typed here since the app started, right or wrong.
         self.password_seen = False
@@ -130,19 +130,19 @@ class UnlockPage(QWidget):
         self._check_edits = check
         self.refresh()
 
-    def refresh(self, data_dir: str | None = None) -> None:
-        """Look at the data folder again, and start over with an empty field."""
-        if data_dir is not None:
-            self._data_dir = data_dir
+    def refresh(self, path: str | None = None) -> None:
+        """Look for the file again, and start over with an empty field. `path` is the
+        credential file to use from now on, if that has changed."""
+        if path is not None:
+            self._path = path
         waiting = self._check_edits is not None
-        exists = waiting or store.has_creds(self._data_dir)
-        path = store.creds_path(self._data_dir)
+        exists = waiting or store.has_creds(self._path)
         if waiting:
             caption = "Locked with unsaved changes. Enter the master password to go back to them:"
         elif exists:
             caption = "Master Password"
         else:
-            caption = f"There is no {path} yet."
+            caption = f"There is no {self._path} yet."
         self._caption.setText(caption)
         self._field.setText("")
         self._field.setVisible(exists)
@@ -153,7 +153,7 @@ class UnlockPage(QWidget):
         # Only a warning: the user may have a reason for the setting, and needs root to
         # change it. Shown here because it has to be seen before the password is typed.
         self._attach_warning.setVisible(hardening.programs_can_attach())
-        plain = store.plain_file(self._data_dir)
+        plain = store.plain_file(self._path)
         self._plain_warning.setVisible(plain is not None)
         self._plain_warning.setText(
             f"Warning: {plain} is not encrypted, so any program can read it. "
@@ -164,7 +164,7 @@ class UnlockPage(QWidget):
 
     def _unlock(self) -> None:
         # The file may have come or gone since the page was shown.
-        if self._check_edits is None and not store.has_creds(self._data_dir):
+        if self._check_edits is None and not store.has_creds(self._path):
             self.refresh()
             return
         password = take_text(self._field)
@@ -180,7 +180,7 @@ class UnlockPage(QWidget):
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            text = store.load(self._data_dir, password).text
+            text = store.load(self._path, password).text
         except (GpgError, store.StoreError) as exc:
             message = str(exc)
             if isinstance(exc, DamagedFile):
@@ -200,7 +200,7 @@ class UnlockPage(QWidget):
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            store.create(self._data_dir, dialog.take_password())
+            store.create(self._path, dialog.take_password())
             message = "Created. Enter the new master password to open it."
         except (GpgError, store.StoreError) as exc:
             message = str(exc)

@@ -123,9 +123,13 @@ cat > "$STAGE/usr/bin/$PACKAGE" <<'EOF'
 #!/bin/sh
 # Launcher, installed by the credexpress package.
 APP='import sys; sys.path.insert(0, "/usr/lib/credexpress"); from credexpress.__main__ import main; sys.exit(main())'
-if systemd-run --user --scope -q --collect -p MemorySwapMax=0 true 2>/dev/null; then
-  exec systemd-run --user --scope -q --collect -p MemorySwapMax=0 /usr/bin/python3 -I -c "$APP" "$@"
-fi
+# The first one keeps systemd-run from replacing a "$" in a file name. Versions before
+# 254 don't have that option, and refuse it.
+for expand in --expand-environment=no ""; do
+  if systemd-run --user --scope -q --collect $expand -p MemorySwapMax=0 true 2>/dev/null; then
+    exec systemd-run --user --scope -q --collect $expand -p MemorySwapMax=0 /usr/bin/python3 -I -c "$APP" "$@"
+  fi
+done
 exec /usr/bin/python3 -I -c "$APP" "$@"
 EOF
 chmod 755 "$STAGE/usr/bin/$PACKAGE"

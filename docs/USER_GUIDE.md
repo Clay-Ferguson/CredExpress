@@ -28,19 +28,19 @@ To remove it, run `sudo apt remove credexpress`. Your credential file, its backu
 
 ## First Launch
 
-The first time you open CredExpress, it shows its **Settings** window, because it needs to know which folder holds your credential file. Click **Browse…** to pick it, then click **Save**. **Save** stays greyed out until the folder exists.
+The first time you open CredExpress, it shows its **Settings** window, because it needs to know which file holds your credentials. Give it the full path of the file, then click **Save**. The file can have any name that ends with `.gpg`. If something is wrong with the path, a message under it says what, and **Save** stays greyed out.
 
 If you click **Cancel** instead, CredExpress simply closes.
 
 ### If you already have a file
 
-It has to be named `creds.md.gpg`, and be encrypted with a password, as `gpg -c` does. Choose the folder it's in, and CredExpress uses it as it is.
+Its name has to end with `.gpg`, and it has to be encrypted with a password, as `gpg -c` does. Click **Browse…** to pick it, and CredExpress uses it as it is.
 
-The first time you unlock it, you may see a list titled **Check these entries**. Passwords are copied exactly as they're written, so if you once added quotes or backslashes that aren't part of the real password, they'd be copied too. The list names the entries worth checking. It's shown only once.
+The first time you unlock it, you may see a list titled **Check these entries**. Passwords are copied exactly as they're written, so if you once added quotes or backslashes that aren't part of the real password, they'd be copied too. The list names the entries worth checking. It's shown only once, unless you switch to another file.
 
 ### If you're starting fresh
 
-Choose an empty folder. CredExpress says there's no file yet and shows a **Create it…** button. You choose a master password and type it twice.
+Type the full path of the file you want, such as `~/Documents/creds.md.gpg`. The folder has to exist already. After you click **Save**, CredExpress says there's no such file yet and shows a **Create it…** button. You choose a master password and type it twice.
 
 **The master password can't be recovered.** If you forget it, nothing can open the file, so choose one you'll remember.
 
@@ -50,7 +50,19 @@ The new file holds only a short explanation of the format. Unlock it, then click
 
 Type your master password and press **Enter**, or click **Unlock**. CredExpress remembers the master password until it locks or closes, because saving your changes needs it.
 
-To use a different folder, choose **Options ▸ Settings** from the menu bar. On this screen, the change applies right away. If your passwords are open, or unsaved changes are waiting, CredExpress keeps using the current folder and switches the next time you start it. Changing the folder doesn't move your file.
+### Using a different file
+
+Choose **Options ▸ Settings** from the menu bar, and enter the path of the other file. On the Unlock screen, the change applies right away. If your passwords are open, or unsaved changes are waiting, CredExpress keeps using the current file and switches the next time you start it. Changing the setting doesn't move or rename any file.
+
+You can also name the file when you start CredExpress from a terminal:
+
+```bash
+credexpress ~/Documents/work.gpg
+```
+
+This changes the setting for good, so CredExpress keeps opening that file from then on, even when you start it from its icon. It only remembers one file. To go back to the other one, name it the same way or choose it in **Settings**.
+
+If the path can't be used, for example because the name doesn't end with `.gpg`, the terminal shows why, CredExpress doesn't start, and the setting stays as it was. A CredExpress window that's already open isn't affected.
 
 ### If you see a warning about other programs
 
@@ -80,7 +92,7 @@ If it says "No such file or directory", your system's Linux kernel doesn't have 
 | Menu item | What it does |
 |---|---|
 | **File ▸ Exit** | Closes CredExpress, just like the window's close button |
-| **Options ▸ Settings** | Changes the folder that holds your credential file |
+| **Options ▸ Settings** | Changes which credential file CredExpress uses |
 | **Options ▸ User Guide** | Opens this guide in a window of its own, which can stay open while you work |
 
 ## Finding and Copying a Password
@@ -168,7 +180,7 @@ The number at the end of a backup's name is the time it was made. To read it as 
 date -d @1798518191
 ```
 
-To go back to a backup, close CredExpress, open a terminal in your credentials folder, and first set the current file aside:
+To go back to a backup, close CredExpress and open a terminal in the folder that holds your credential file. The commands below are for a file named `creds.md.gpg`, so use your own file's name instead. First set the current file aside:
 
 ```bash
 mv creds.md.gpg creds.md.gpg.old
@@ -180,11 +192,11 @@ Then copy the backup into its place, using the name of the one you want:
 cp -p bak/creds.md.gpg-1798518191 creds.md.gpg
 ```
 
-The `bak` folder is on the same disk as your file, so it doesn't help if the disk fails. **Keep a copy of `creds.md.gpg` somewhere else too.** It's encrypted, so a USB stick is fine.
+The `bak` folder is on the same disk as your file, so it doesn't help if the disk fails. **Keep a copy of your credential file somewhere else too.** It's encrypted, so a USB stick is fine.
 
 ## Opening the File Without CredExpress
 
-In a terminal, in your credentials folder:
+In a terminal, in the folder that holds your credential file, and with its name in place of `creds.md.gpg`:
 
 ```bash
 gpg --no-symkey-cache -d creds.md.gpg
@@ -192,7 +204,7 @@ gpg --no-symkey-cache -d creds.md.gpg
 
 This asks for your master password and prints the whole file, every password included, so close the terminal afterwards. `--no-symkey-cache` stops `gpg` from remembering the master password.
 
-Avoid saving the decrypted text to a file. If CredExpress finds an unencrypted `creds.md` in the folder, it warns you, but it doesn't read or delete it.
+Avoid saving the decrypted text to a file. If CredExpress finds an unencrypted copy beside your file, with the same name but without `.gpg`, it warns you, but it doesn't read or delete it.
 
 ## What CredExpress Can't Do
 
@@ -210,7 +222,7 @@ This version also can't change the master password, generate passwords, import f
 
 - **"Wrong master password."** Type it again, and check Caps Lock.
 - **"The file is damaged, or has been altered since it was saved."** Nothing from such a file is shown or used. Go back to a [backup](#backups). You also see this if the file was encrypted for a GPG key instead of with a password, which CredExpress can't open.
-- **"The file isn't a password-encrypted GPG file."** The file named `creds.md.gpg` is something else, such as ordinary text.
+- **"The file isn't a password-encrypted GPG file."** The file's name ends with `.gpg`, but it holds something else, such as ordinary text.
 - **"… was changed by something else after it was opened."** Another program, such as a sync tool, replaced the file while you were editing. Nothing was saved, so the other version is safe, and your text is still in the editor. Note which entries you changed, click **Cancel** and discard, then click **Edit** again and make the changes in the new version.
 - **"The credentials are being edited in another window."** Only one editor can be open at a time. Close the other CredExpress window's editor first.
 - **"The file contains characters that the editor would change"** The file holds something the editor can't show faithfully, so it isn't opened for editing. Searching and copying still work.

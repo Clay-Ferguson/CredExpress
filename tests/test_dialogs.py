@@ -5,6 +5,8 @@ told otherwise in time. The offscreen platform uses another order, which hides t
 so these ask for GNOME's.
 """
 
+import os
+
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox, QPushButton
@@ -22,10 +24,10 @@ from .test_screens import app
 class Height(WithDataDir):
     # Not in EnterKey, whose stylesheet makes the text small enough to fit on one line.
     def test_settings_never_cuts_off_its_messages(self):
-        for folder, error in ((self.dir, None), ("", None), ("", "broken " * 60)):
+        for path, error in ((self.path, None), ("", None), ("", "broken " * 60)):
             for in_use in (False, True):
-                with self.subTest(folder=folder, error=bool(error), in_use=in_use):
-                    dialog = SettingsDialog(Settings(folder), error, in_use=in_use)
+                with self.subTest(path=path, error=bool(error), in_use=in_use):
+                    dialog = SettingsDialog(Settings(path), error, in_use=in_use)
                     self.addCleanup(dialog.deleteLater)
                     dialog.show()
                     # Settled first, or the smallest size isn't known yet.
@@ -61,7 +63,7 @@ class EnterKey(WithDataDir):
         dialog.close()
 
     def test_enter_does_not_open_the_editor_but_yes_does(self):
-        window = MainWindow(Settings(self.dir, True))
+        window = MainWindow(Settings(self.path, True))
         self.addCleanup(window.deleteLater)
 
         def answer(press):
@@ -89,9 +91,21 @@ class EnterKey(WithDataDir):
         self.assertTrue(self.run_dialog(NewPasswordDialog(), fill))
 
     def test_settings(self):
-        dialog = SettingsDialog(Settings(self.dir))
-        self.assertTrue(self.run_dialog(dialog, lambda dialog: dialog._folder))
-        self.assertEqual(config.load_settings()[0].data_dir, self.dir)
+        dialog = SettingsDialog(Settings(self.path))
+        self.assertTrue(self.run_dialog(dialog, lambda dialog: dialog._file))
+        self.assertEqual(config.load_settings()[0].creds_file, self.path)
+
+    def test_settings_refuses_a_file_that_is_not_gpg(self):
+        dialog = SettingsDialog(Settings(self.path))
+        self.assertEqual(dialog._hint.text(), "")
+
+        def fill(dialog):
+            dialog._file.setText(os.path.join(self.dir, "creds.txt"))
+            self.assertIn("must end with .gpg", dialog._hint.text())
+            self.assertFalse(dialog._save_button.isEnabled())
+            return dialog._file
+
+        self.assertFalse(self.run_dialog(dialog, fill))
 
     def test_listing(self):
         seen = []

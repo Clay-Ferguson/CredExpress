@@ -19,43 +19,47 @@ def mode(path):
 
 class Loading(WithDataDir):
     def test_text_comes_back_exactly(self):
-        loaded = store.load(self.dir, PASSWORD)
+        loaded = store.load(self.path, PASSWORD)
         self.assertEqual(loaded.text, TEXT)
         self.assertEqual(loaded.raw, self.raw())
         self.assertNotIn("FAKE", repr(loaded))
 
     def test_only_line_endings_are_changed(self):
         self.write("a\r\nb\rc\n\u00a0\x0c\u2028d")
-        self.assertEqual(store.load(self.dir, PASSWORD).text, "a\nb\nc\n\u00a0\x0c\u2028d")
+        self.assertEqual(store.load(self.path, PASSWORD).text, "a\nb\nc\n\u00a0\x0c\u2028d")
 
     def test_text_that_is_not_utf8_is_refused_without_quoting_it(self):
         with open(self.path, "wb") as handle:
             handle.write(gpg.encrypt(b">A, b, FAKE-\xff\xfe", PASSWORD))
         with self.assertRaises(store.StoreError) as caught:
-            store.load(self.dir, PASSWORD)
+            store.load(self.path, PASSWORD)
         self.assertNotIn("FAKE", str(caught.exception))
         self.assertTrue(caught.exception.__suppress_context__)
 
     def test_missing_file(self):
         os.unlink(self.path)
-        self.assertFalse(store.has_creds(self.dir))
+        self.assertFalse(store.has_creds(self.path))
         with self.assertRaises(store.StoreError):
-            store.load(self.dir, PASSWORD)
+            store.load(self.path, PASSWORD)
 
     def test_unencrypted_file_is_noticed(self):
-        self.assertIsNone(store.plain_file(self.dir))
+        self.assertIsNone(store.plain_file(self.path))
         plain = os.path.join(self.dir, "creds.md")
         open(plain, "w").close()
-        self.assertEqual(store.plain_file(self.dir), plain)
+        self.assertEqual(store.plain_file(self.path), plain)
+
+    def test_a_folder_named_like_the_file_is_not_an_unencrypted_file(self):
+        os.mkdir(os.path.join(self.dir, "work"))
+        self.assertIsNone(store.plain_file(os.path.join(self.dir, "work.gpg")))
 
 
 class Creating(WithDataDir):
     def test_starter_file(self):
         os.unlink(self.path)
-        store.create(self.dir, PASSWORD)
+        store.create(self.path, PASSWORD)
         self.assertEqual(self.names(), ["creds.md.gpg"])
         self.assertEqual(mode(self.path), 0o600)
-        text = store.load(self.dir, PASSWORD).text
+        text = store.load(self.path, PASSWORD).text
         self.assertEqual(text, store.STARTER_TEXT)
         self.assertEqual(parse(text), parse(""))
 
@@ -66,20 +70,20 @@ class Creating(WithDataDir):
     def test_never_replaces_a_file(self):
         before = self.raw()
         with self.assertRaises(store.AlreadyExists):
-            store.create(self.dir, "other")
+            store.create(self.path, "other")
         self.assertEqual(self.raw(), before)
 
     def test_never_replaces_a_dangling_link(self):
         os.unlink(self.path)
         os.symlink("/nonexistent/creds", self.path)
-        self.assertTrue(store.has_creds(self.dir))
+        self.assertTrue(store.has_creds(self.path))
         with self.assertRaises(store.AlreadyExists):
-            store.create(self.dir, PASSWORD)
+            store.create(self.path, PASSWORD)
 
 
 class Saving(WithDataDir):
     def save(self, text=NEW):
-        return store.save(self.dir, self.before, text, PASSWORD)
+        return store.save(self.path, self.before, text, PASSWORD)
 
     def setUp(self):
         super().setUp()
@@ -95,7 +99,7 @@ class Saving(WithDataDir):
     def test_saves_and_backs_up(self):
         raw = self.save()
         self.assertEqual(raw, self.raw())
-        self.assertEqual(store.load(self.dir, PASSWORD).text, NEW)
+        self.assertEqual(store.load(self.path, PASSWORD).text, NEW)
         (backup,) = self.backups()
         self.assertRegex(backup, r"^bak/creds\.md\.gpg-\d+$")
         backup = os.path.join(self.dir, backup)
@@ -118,6 +122,13 @@ class Saving(WithDataDir):
                 self.before = self.save(text)
         names = [f"bak/creds.md.gpg-1000{end}" for end in ("", "-2", "-3")]
         self.assertEqual(self.backups(), names)
+
+    def test_files_in_one_folder_keep_their_backups_apart(self):
+        first, self.path = self.path, os.path.join(self.dir, "my work.gpg")
+        os.rename(first, self.path)
+        with mock.patch.object(store.time, "time", return_value=1000.5):
+            self.save()
+        self.assertEqual(self.names(), ["bak/my work.gpg-1000", "my work.gpg"])
 
     def test_changed_on_disk(self):
         self.write("someone else's")
@@ -202,7 +213,7 @@ class Saving(WithDataDir):
         os.symlink(real, self.path)
         self.save()
         self.assertTrue(os.path.islink(self.path))
-        self.assertEqual(store.load(self.dir, PASSWORD).text, NEW)
+        self.assertEqual(store.load(self.path, PASSWORD).text, NEW)
         self.assertEqual(os.listdir(elsewhere), ["real.gpg"])
 
     def test_nothing_unencrypted_is_written(self):

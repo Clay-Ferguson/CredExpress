@@ -2,7 +2,7 @@
 
 ## What this is
 
-CredExpress is a PyQt6 desktop password manager for one user on Linux. All credentials live in one GPG-encrypted text file, `creds.md.gpg`, in a data folder the user chooses. The app finds an entry and copies its password without showing it, and it edits the file as plain text.
+CredExpress is a PyQt6 desktop password manager for one user on Linux. All credentials live in one GPG-encrypted text file, which the user chooses. It can have any name that ends with `.gpg`, so never hard-code one. The app finds an entry and copies its password without showing it, and it edits the file as plain text.
 
 **The central idea: decrypted text exists only in the app's own memory.** It is never a file, not even a temporary one, and it is never handed to another program except `gpg`. Judge every change against that.
 
@@ -12,7 +12,7 @@ The modules are heavily commented, and the comments record *why*. Many lines tha
 
 ## Rules for working here
 
-- **Never open the user's real credentials,** and don't look for the real data folder. `~/.config/credexpress/credexpress-config.yaml` may point at it. Use fake data in a temporary folder, with `HOME` and `GNUPGHOME` pointing at temporary folders too. The test suite does this by itself.
+- **Never open the user's real credentials,** and don't look for the real file. `~/.config/credexpress/credexpress-config.yaml` may point at it. Use fake data in a temporary folder, with `HOME` and `GNUPGHOME` pointing at temporary folders too. The test suite does this by itself.
 - **The app and its docs must keep saying that real credentials are only for the installed package.** The installed files belong to root. This checkout can be changed by anything running as the user, and by anything in a VM that shares the folder, which would then control the program that takes the master password.
 - **Add no dependency without asking the user first.** The set is PyQt6, PyYAML, windowchrome and the `gpg` program. A new one would also need a Debian package, and an entry in `Depends:` in `packaging/build-deb.sh`.
 - **Don't edit `../Postit`, `../Crenel` or `../windowchrome` from here.** Other apps use them.
@@ -38,7 +38,7 @@ The app is in `credexpress/`. The modules marked "no Qt" must stay free of Qt im
 - `gpg.py` (no Qt): runs `/usr/bin/gpg`, always by that path. `decrypt()`, `encrypt()`, and one exception per outcome.
 - `entries.py` (no Qt): `parse()` turns the text into entries and the numbers of unreadable lines. `Entry` hides its password when printed.
 - `store.py` (no Qt): `load()`, `create()`, `save()` with its backup, and `EditLock`, which allows one editor at a time. The kernel drops that lock when the process ends, so a crash can't leave it stuck.
-- `config.py` (no Qt): the YAML config. `problem()` is the single validity rule, shared by the startup check and the Settings dialog's Save button. Never holds a secret.
+- `config.py` (no Qt): the YAML config. `problem()` is the single validity rule, shared by the startup check and the Settings dialog's Save button. `use_file()` saves the file named on the command line. Never holds a secret.
 - `hardening.py` (no Qt): core dumps, memory access, the accessibility service, and whether other programs can attach.
 - `clipboard.py`: `SecretText`, which answers each paste request itself, and `SecretClipboard`, which counts down and withdraws it.
 - `input_method.py`: what fields tell the desktop's input method, which is nothing.
@@ -49,7 +49,7 @@ The app is in `credexpress/`. The modules marked "no Qt" must stay free of Qt im
 - `editor.py`: `SecretEdit` (the text area) and `FindField`.
 - `password_dialog.py`: `password_field()`, which every password field must be made with, and `NewPasswordDialog`.
 - `settings_dialog.py`, `messages.py`, `style.py`: as in Postit.
-- `__main__.py`: startup, in an order that matters (rule 4), and the exception hooks.
+- `__main__.py`: the command line, then startup, in an order that matters (rule 4), and the exception hooks.
 
 Elsewhere: `tests/`, `packaging/` (`build-deb.sh`, the `.desktop` template, `icons/`), and `docs/`, which the app reads at run time, so the package ships it. `decrypt.sh` is a stand-alone emergency viewer that the user keeps with their backups, so it must not depend on anything else here. It isn't in the package. It uses pipes, which rule 3 forbids in the app, because bash has nothing better. Tool settings live in `ruff.toml` and `pyrightconfig.json`, so `pyproject.toml` stays the runtime dependency list.
 
@@ -122,14 +122,16 @@ Known limits, which the docs state and should go on stating: root can read the m
 - **Edit asks "Display and Edit All Passwords now?" first,** because the editor shows everything, and the user may be sharing their screen and have clicked it by mistake. No is the default, so a stray Enter shows nothing.
 - **Edit doesn't ask for the master password.** The user decided this. `MainWindow._password` keeps it from unlocking until locking or closing, which gives away little more than the unlocked entries, kept as long. While unsaved edits are locked away, only `EditPage` has it.
 - **Edit searches for the entry selected in the list** (`EditPage.find_service()`), from that entry's line, so that it finds that one and not an earlier one with a similar name. The list always selects its first row, so without a click that is the one. The focus goes to Find, not the text, where the match is selected and a stray key would replace it.
-- **Settings can always be opened.** While a file is unlocked, or unsaved edits are waiting behind the Unlock screen, a different folder is only saved, and takes effect at the next start. The dialog says so. Otherwise it applies at once. So the config file can name another folder than the one in use, and nothing may write the running one back over it (`_check_quoting()`). The idle lock closes Settings, except on the Unlock screen, where everything is locked already.
+- **Settings can always be opened.** While a file is unlocked, or unsaved edits are waiting behind the Unlock screen, a different file is only saved, and takes effect at the next start. The dialog says so. Otherwise it applies at once. So the config file can name another file than the one in use, and nothing may write the running one back over it (`_check_quoting()`). The idle lock closes Settings, except on the Unlock screen, where everything is locked already.
 - **The User Guide is an ordinary window that stays open when the app locks,** because it holds nothing secret. It closes with the main window.
 - **There is no Lock button.** The user decided this, because closing the app does the same job. Locking happens only after 5 minutes without input (`idle.py`), and has to stay: it covers forgetting to close the app, and it keeps unsaved edits.
 - **Locking leaves a copied password alone,** which by then has long been withdrawn. Closing withdraws it at once.
-- **An unencrypted `creds.md` in the data folder is named in a warning,** but never read or deleted.
+- **A file on the command line is saved in the config, for good,** before anything else reads it (`read_command_line()`). The user decided this, so that the config only ever knows one file. One that `problem()` refuses ends the app with a message, and the config stays as it was. `start.sh` makes the path absolute, because `uv run --directory` changes the current folder.
+- **A credential file that doesn't exist yet is accepted,** in Settings and on the command line, because the Unlock screen offers to create it. Its folder has to exist.
+- **An unencrypted copy beside the file (`creds.md` for `creds.md.gpg`) is named in a warning,** but never read or deleted.
 - **A loose `ptrace_scope` is only warned about,** on the Unlock screen. The app doesn't refuse to run, because the user may have a reason for the setting, and needs root to change it.
-- **The list of entries that may contain stray quoting is shown once per data folder,** and recorded as `quoting_checked`.
-- **The data folder is never created on demand.** The folder chooser can create one.
+- **The list of entries that may contain stray quoting is shown once,** and recorded as `quoting_checked`. Switching files resets that, since the config only knows the current one.
+- **The folder of the credential file is never created on demand.** A missing one is more likely a typo.
 
 Not in this version: changing the master password, deleting old backups, generating passwords, importing or syncing, and locking when the desktop locks.
 
@@ -149,7 +151,7 @@ Do this after any change to `gpg.py`, `clipboard.py`, `hardening.py`, `input_met
 | Crash of `gpg` | With the package installed, `kill -ABRT` a `/usr/bin/gpg` that holds fake data. Not `-SEGV`, which `gpg` catches | Nothing new in `/var/crash`, and `/var/log/apport.log` says it was ignored |
 | Password remembered | After quitting, `gpg --batch --pinentry-mode cancel -d` on the file | Fails |
 | Swap | The installed app's `memory.swap.max`, in its cgroup | `0` |
-| Permissions | After saving | `creds.md.gpg` and backups 0600, a new `bak/` 0700 |
+| Permissions | After saving | The credential file and backups 0600, a new `bak/` 0700 |
 
 - **`strace` can't read a protected process.** It shows every argument as an address, so a search for secrets finds nothing and the check seems to pass. Add `-e inject=prctl:retval=0`, which leaves the protection off.
 - **Search for UTF-16 as well as UTF-8.** Qt holds text as UTF-16.

@@ -1,6 +1,6 @@
 # CredExpress
 
-A personal password manager for one user on Linux. All your credentials live in one GPG-encrypted text file, `creds.md.gpg`, in a folder you choose. CredExpress does two things with it:
+A personal password manager for one user on Linux. All your credentials live in one GPG-encrypted text file, which can have any name ending in `.gpg`. CredExpress does two things with it:
 
 1. **Find and copy.** Search by service name, then copy the username or password. The password is never shown, and it can only be pasted for 20 seconds.
 2. **Edit.** Open the whole file as plain text, at the entry selected in the list, change it, and save it encrypted again.
@@ -59,7 +59,7 @@ Remove the package with `sudo apt remove credexpress`. Your credential file, its
 - The username may be empty. An entry with no password is left out of the list.
 - An entry with fewer than two commas can't be read. Search reports it by line number, never by its contents.
 
-A file made with plain `gpg -c` works as it is, as long as it is named `creds.md.gpg`. If the folder has no such file yet, CredExpress offers to create one.
+A file made with plain `gpg -c` works as it is, as long as its name ends with `.gpg`. If you give CredExpress the path of a file that doesn't exist yet, it offers to create it.
 
 ## Reading the file in an emergency
 
@@ -71,7 +71,7 @@ If CredExpress can't be run, `decrypt.sh` shows the whole file in a terminal, a 
 
 Space shows the next page, `/word` searches, and `q` quits and takes the text off the screen.
 
-It isn't part of the installed package. **Keep a copy with a backup of `creds.md.gpg`,** on a USB stick for example, and use that one with your real master password, not the one in this folder, for the reason given at the top. It protects less than the app does: while it runs, other programs running as you could read what passes between it and `gpg`.
+It isn't part of the installed package. **Keep a copy with a backup of your credential file,** on a USB stick for example, and use that one with your real master password, not the one in this folder, for the reason given at the top. It protects less than the app does: while it runs, other programs running as you could read what passes between it and `gpg`.
 
 ## Saving
 
@@ -79,22 +79,30 @@ Saving checks everything before it replaces anything:
 
 1. If the file on disk changed since it was opened, saving stops and says so.
 2. The text is encrypted in memory, decrypted again, and compared with the original text.
-3. The current file is copied to `bak/creds.md.gpg-<unix time>`. If that fails, nothing is saved.
+3. The current file is copied to a `bak` folder beside it, as `<file name>-<unix time>`: for example `bak/creds.md.gpg-1798518191`. If that fails, nothing is saved.
 4. The new file replaces the old one in a single step.
 
 A failure at any point leaves the credential file as it was, and your text still in the editor. Backups are encrypted too, and are never deleted by CredExpress.
 
 ## Settings
 
-There is one setting, the folder that holds `creds.md.gpg`. CredExpress asks for it on first run, and again if the folder disappears. To change it, use **Options ▸ Settings**. On the Unlock screen the change applies at once. While your credentials are unlocked, or unsaved changes are waiting, it takes effect the next time CredExpress starts. The setting is stored in `~/.config/credexpress/credexpress-config.yaml`, which never holds a secret:
+There is one setting, the full path of your credential file. Its name has to end with `.gpg`. CredExpress asks for it on first run, and again if the folder it is in disappears. To change it, use **Options ▸ Settings**. On the Unlock screen the change applies at once. While your credentials are unlocked, or unsaved changes are waiting, it takes effect the next time CredExpress starts. The setting is stored in `~/.config/credexpress/credexpress-config.yaml`, which never holds a secret:
 
 ```yaml
 # CredExpress configuration. Edit here or from Options > Settings.
-data_dir: /home/you/Documents/credentials
+creds_file: /home/you/Documents/credentials/creds.md.gpg
 quoting_checked: true
 ```
 
-`quoting_checked` records that a one-time list has been shown, of entries that may contain stray quotes or backslashes.
+`quoting_checked` records that a one-time list has been shown, of entries that may contain stray quotes or backslashes. It starts over when you switch to another file.
+
+### Switching files from the command line
+
+```bash
+credexpress ~/Documents/work.gpg
+```
+
+This saves the file as the setting before the app starts, so it is also the one used every time after that. To go back, name the other file the same way, or use **Options ▸ Settings**. Only the current file is remembered. If the name doesn't end with `.gpg`, or its folder doesn't exist, CredExpress says so in the terminal and stops, and the setting stays as it was. A copy that is already running keeps using its own file.
 
 ## Security
 
@@ -153,7 +161,7 @@ If it is missing, `./start.sh` fails immediately with an unresolved path depende
 
 | Path | What it is |
 |---|---|
-| `credexpress/__main__.py` | Entry point: the startup settings check, memory protection, and error reports that never include data. |
+| `credexpress/__main__.py` | Entry point: the command line, the startup settings check, memory protection, and error reports that never include data. |
 | `credexpress/gpg.py` | Encrypting and decrypting, through the `gpg` program. No Qt. |
 | `credexpress/entries.py` | Reading the text into entries. No Qt. |
 | `credexpress/store.py` | Loading, creating, saving and backing up the file, and the lock that allows one editor at a time. No Qt. |

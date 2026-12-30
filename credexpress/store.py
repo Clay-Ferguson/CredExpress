@@ -2,6 +2,9 @@
 
 Decrypted text exists only as the values these functions take and return. Every
 file written here is already encrypted, including temporary ones and backups.
+
+`path` is always the credential file, as an absolute path that `config.problem()` has
+nothing to say about.
 """
 
 from __future__ import annotations
@@ -13,9 +16,8 @@ import time
 from dataclasses import dataclass, field
 
 from . import gpg
+from .config import EXTENSION
 
-CREDS_NAME = "creds.md.gpg"
-PLAIN_NAME = "creds.md"
 BACKUP_DIR = "bak"
 LOCK_NAME = "credexpress-edit.lock"
 
@@ -60,22 +62,20 @@ class Loaded:
     text: str = field(repr=False)
 
 
-def creds_path(data_dir: str) -> str:
-    return os.path.join(data_dir, CREDS_NAME)
-
-
-def has_creds(data_dir: str) -> bool:
+def has_creds(path: str) -> bool:
     """Whether there is a credential file. A dangling symlink counts: it is not
     a sign that a new file should be created over it."""
-    return os.path.lexists(creds_path(data_dir))
+    return os.path.lexists(path)
 
 
-def plain_file(data_dir: str) -> str | None:
-    """The path of an unencrypted credential file left in the folder, if any.
+def plain_file(path: str) -> str | None:
+    """The path of an unencrypted copy left beside the file, if any: `creds.md` beside
+    `creds.md.gpg`, which is what `gpg -c` leaves behind.
 
     Only its name is looked at. It is never opened."""
-    path = os.path.join(data_dir, PLAIN_NAME)
-    return path if os.path.lexists(path) else None
+    plain = path.removesuffix(EXTENSION)
+    # A folder can have that name too, such as `work` beside `work.gpg`.
+    return plain if os.path.lexists(plain) and not os.path.isdir(plain) else None
 
 
 def _read(path: str) -> bytes:
@@ -100,9 +100,9 @@ def _decode(data: bytes) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def load(data_dir: str, password: str) -> Loaded:
+def load(path: str, password: str) -> Loaded:
     """Decrypt the credential file. Raises StoreError or gpg.GpgError."""
-    raw = _read(creds_path(data_dir))
+    raw = _read(path)
     return Loaded(raw, _decode(gpg.decrypt(raw, password)))
 
 
@@ -158,43 +158,43 @@ def _try_sync_dir(path: str) -> None:
         pass
 
 
-def create(data_dir: str, password: str) -> None:
+def create(path: str, password: str) -> None:
     """Write a new encrypted file holding only comments that explain the format."""
     encrypted = _encrypt_checked(STARTER_TEXT, password)
-    path = creds_path(data_dir)
     try:
         _write_new(path, encrypted)
     except FileExistsError:
         raise AlreadyExists(f"{path} already exists.") from None
     except OSError as exc:
         raise StoreError(f"{path} could not be created: {exc.strerror}.") from None
-    _try_sync_dir(data_dir)
+    _try_sync_dir(os.path.dirname(path))
 
 
-def _back_up(data_dir: str, raw: bytes) -> None:
+def _back_up(path: str, raw: bytes) -> None:
     """Keep `raw`, the file as it is now, under a name nothing else has."""
-    folder = os.path.join(data_dir, BACKUP_DIR)
+    parent, name = os.path.split(path)
+    folder = os.path.join(parent, BACKUP_DIR)
     try:
         os.mkdir(folder, 0o700)
     except FileExistsError:
         pass
-    base = os.path.join(folder, f"{CREDS_NAME}-{int(time.time())}")
-    path, extra = base, 1
+    base = os.path.join(folder, f"{name}-{int(time.time())}")
+    backup, extra = base, 1
     while True:
         try:
-            _write_new(path, raw)
+            _write_new(backup, raw)
             break
         except FileExistsError:
             extra += 1
-            path = f"{base}-{extra}"
+            backup = f"{base}-{extra}"
     _sync_dir(folder)
 
 
-def save(data_dir: str, loaded_raw: bytes, text: str, password: str) -> bytes:
+def save(path: str, loaded_raw: bytes, text: str, password: str) -> bytes:
     """Replace the credential file with `text`, and return the new file's bytes.
 
     `loaded_raw` is the file as it was when the text was loaded. The order matters:
-    nothing in the data folder is touched until the new contents are known to
+    nothing on disk is touched until the new contents are known to
     decrypt correctly, and the real file is replaced only once the old one is
     backed up. A failure at any point leaves the original as it was.
 
@@ -202,7 +202,7 @@ def save(data_dir: str, loaded_raw: bytes, text: str, password: str) -> bytes:
     """
     # The link survives if the file is a symlink, and its target is replaced. The
     # temp file has to be beside that target: a rename can't cross file systems.
-    target = os.path.realpath(creds_path(data_dir))
+    target = os.path.realpath(path)
     folder = os.path.dirname(target)
     changed = ChangedOnDisk(f"{target} was changed by something else after it was opened.")
 
@@ -218,7 +218,7 @@ def save(data_dir: str, loaded_raw: bytes, text: str, password: str) -> bytes:
             handle.write(encrypted)
             handle.flush()
             os.fsync(handle.fileno())
-        _back_up(data_dir, loaded_raw)
+        _back_up(path, loaded_raw)
         # Checked again, because encrypting takes long enough for a sync program
         # to have replaced the file, and that version is in no backup.
         if _read(target) != loaded_raw:

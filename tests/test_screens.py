@@ -36,8 +36,8 @@ def settings_item(window):
 class WithWindow(WithDataDir):
     def setUp(self):
         super().setUp()
-        config.save_settings(Settings(self.dir, True))
-        self.window = MainWindow(Settings(self.dir, True))
+        config.save_settings(Settings(self.path, True))
+        self.window = MainWindow(Settings(self.path, True))
         self.window.show()
         self.addCleanup(self.window.deleteLater)
         self.unlock_page = self.window._unlock_page
@@ -74,7 +74,7 @@ class Unlocking(WithWindow):
         # A page of its own, laid out directly: processing events here can crash on
         # windows that earlier tests left to be deleted.
         with mock.patch.object(hardening, "programs_can_attach", return_value=True):
-            page = unlock_page.UnlockPage(self.dir)
+            page = unlock_page.UnlockPage(self.path)
         self.addCleanup(page.deleteLater)
         layout = page.layout()
         needed = layout.heightForWidth(500) - unlock_page.LOGO_SIZE
@@ -237,16 +237,16 @@ class QuotingCheck(WithWindow):
         return listing.call_args
 
     def test_shown_once_and_names_services_only(self):
-        self.window._settings = Settings(self.dir, False)
+        self.window._settings = Settings(self.path, False)
         call = self.unlock_and_get_listing()
         self.assertEqual(call.args[3], ["Example Bank"])
         self.assertNotIn("FAKE", repr(call))
-        self.assertEqual(config.load_settings()[0], Settings(self.dir, True))
+        self.assertEqual(config.load_settings()[0], Settings(self.path, True))
         self.assertIsNone(self.unlock_and_get_listing())
 
     def test_nothing_to_list(self):
         self.write(TEXT.replace(SECRET, "simple"))
-        self.window._settings = Settings(self.dir, False)
+        self.window._settings = Settings(self.path, False)
         self.assertIsNone(self.unlock_and_get_listing())
         self.assertTrue(config.load_settings()[0].quoting_checked)
 
@@ -273,9 +273,10 @@ class SettingsScreen(WithWindow):
 
     def test_memory_stays_protected_once_a_password_has_been_typed(self):
         def browse(dialog):
-            with mock.patch.object(QFileDialog, "getExistingDirectory", return_value="") as choose:
+            with mock.patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as choose:
                 dialog._browse()
-            self.native = not choose.call_args.args[3] & QFileDialog.Option.DontUseNativeDialog
+            options = choose.call_args.kwargs["options"]
+            self.native = not options & QFileDialog.Option.DontUseNativeDialog
             return dialog.DialogCode.Rejected
 
         self.open(browse)
@@ -300,17 +301,26 @@ class SettingsScreen(WithWindow):
                 # The desktop's own chooser would fail.
                 self.assertFalse(self.native)
 
+    def test_browsing_fills_in_the_path(self):
+        def browse(dialog):
+            chosen = ("/tmp/picked.gpg", "")
+            with mock.patch.object(QFileDialog, "getOpenFileName", return_value=chosen):
+                dialog._browse()
+            self.assertEqual(dialog._file.text(), "/tmp/picked.gpg")
+            return dialog.DialogCode.Rejected
+
+        self.open(browse)
+
     def choose_another(self):
-        """Save another folder in Settings. The folder, and what the dialog said."""
-        other = os.path.join(self.dir, "other")
-        os.makedirs(other, exist_ok=True)
+        """Save another file in Settings. Its path, and what the dialog said."""
+        other = os.path.join(self.dir, "other.gpg")
         said = []
 
         def choose(dialog):
             said.extend(label.text() for label in dialog.findChildren(QLabel))
-            dialog._folder.setText("/nonexistent")
+            dialog._file.setText("/nonexistent/creds.gpg")
             self.assertFalse(dialog._save_button.isEnabled())
-            dialog._folder.setText(other)
+            dialog._file.setText(other)
             dialog._save()
             return dialog.result()
 
@@ -318,41 +328,41 @@ class SettingsScreen(WithWindow):
         self.assertEqual(config.load_settings()[0], Settings(other, False))
         return other, " ".join(said)
 
-    def test_while_unlocked_another_folder_waits_for_the_next_start(self):
+    def test_while_unlocked_another_file_waits_for_the_next_start(self):
         self.unlock()
         self.search._search.setFocus()
         _, said = self.choose_another()
         self.assertIn("next time you start", said)
         self.assertTrue(self.unlocked())
         self.assertIs(self.window.focusWidget(), self.search._search)
-        self.assertEqual(self.window._settings.data_dir, self.dir)
+        self.assertEqual(self.window._settings.creds_file, self.path)
         # Locking isn't a restart.
         self.window.lock()
-        self.assertEqual(self.unlock_page._data_dir, self.dir)
+        self.assertEqual(self.unlock_page._path, self.path)
         self.unlock()
         self.assertTrue(self.unlocked())
 
-    def test_the_quoting_check_does_not_undo_a_waiting_folder(self):
+    def test_the_quoting_check_does_not_undo_a_waiting_file(self):
         self.unlock()
         other, _ = self.choose_another()
         self.window.lock()
-        self.window._settings = Settings(self.dir, False)
+        self.window._settings = Settings(self.path, False)
         with mock.patch.object(main_window.messages, "listing") as listing:
             self.unlock()
         listing.assert_called_once()
         self.assertEqual(config.load_settings()[0], Settings(other, False))
 
-    def test_choosing_another_folder(self):
+    def test_choosing_another_file(self):
         other, said = self.choose_another()
         self.assertNotIn("next time", said)
         self.assertIn(other, self.unlock_page._caption.text())
         self.assertTrue(self.unlock_page._create_button.isVisible())
 
-    def test_cancelling_over_a_broken_config_keeps_the_folder(self):
+    def test_cancelling_over_a_broken_config_keeps_the_file(self):
         with open(config.CONFIG_PATH, "w") as handle:
-            handle.write("data_dir: [")
+            handle.write("creds_file: [")
         self.open(lambda dialog: dialog.DialogCode.Rejected)
-        self.assertEqual(self.window._settings.data_dir, self.dir)
+        self.assertEqual(self.window._settings.creds_file, self.path)
         self.unlock()
         self.assertTrue(self.unlocked())
 

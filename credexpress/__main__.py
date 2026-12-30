@@ -1,7 +1,7 @@
-"""Entry point: python -m credexpress
+"""Entry point: python -m credexpress [FILE.gpg]
 
-The data folder comes from ~/.config/credexpress/credexpress-config.yaml, chosen in
-the Settings dialog that opens on first run.
+The credential file comes from ~/.config/credexpress/credexpress-config.yaml, chosen in
+the Settings dialog that opens on first run, or by naming it on the command line.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QDialog
 
 from . import APP_NAME, hardening, messages
-from .config import ICON, Settings, load_settings, problem
+from .config import ICON, Settings, load_settings, problem, use_file
 from .main_window import MainWindow
 from .settings_dialog import SettingsDialog
 
@@ -25,7 +25,7 @@ def ensure_settings() -> Settings | None:
     """Settings good enough to start with, or None to exit.
 
     Valid saved settings are used as they are. Anything else opens the Settings
-    dialog first: a first run, a data folder that has since disappeared, or a config
+    dialog first: a first run, a folder that has since disappeared, or a config
     file that won't parse. Cancelling it is how the user declines, and exits.
     """
     settings, error = load_settings()
@@ -100,13 +100,35 @@ def _report_unraisable(unraisable: object) -> None:
     _print_error(describe(kind, getattr(unraisable, "exc_traceback", None)))
 
 
+def read_command_line() -> None:
+    """Save a credential file named on the command line as the one to use from now on.
+
+    Done before anything else reads the config, so the rest of the app never knows
+    where the setting came from. Exits, with the config unchanged, if the file can't be
+    used, and also for --help and for anything unexpected.
+    """
+    parser = argparse.ArgumentParser(
+        prog="credexpress", description="Look up and copy passwords from an encrypted file."
+    )
+    parser.add_argument(
+        "file",
+        nargs="?",
+        metavar="FILE.gpg",
+        help="switch to this credential file, now and for every later start",
+    )
+    path = parser.parse_args().file
+    if path is not None:
+        issue = use_file(path)
+        if issue:
+            parser.error(f"{path!r}: {issue}")
+
+
 def main() -> int:
     hardening.disable_core_dumps()
     hardening.leave_accessibility_service()
     sys.excepthook = _report_unhandled
     sys.unraisablehook = _report_unraisable
-    # No arguments, but argparse gives --help and refuses anything unexpected.
-    argparse.ArgumentParser(prog="credexpress", description=__doc__).parse_args()
+    read_command_line()
 
     # Ties the window to credexpress.desktop, so the desktop shows our icon in the dock
     # and alt-tab instead of a generic one. Set before QApplication exists, because Qt

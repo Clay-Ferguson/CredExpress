@@ -34,7 +34,7 @@ class EditPage(QWidget):
 
     def __init__(self, clipboard: SecretClipboard, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._data_dir = ""
+        self._path = ""
         # The file as last loaded or saved, and None while the editor is closed.
         self._loaded: store.Loaded | None = None
         self._password = ""
@@ -104,12 +104,12 @@ class EditPage(QWidget):
 
     # -- opening and closing -----------------------------------------------
 
-    def open(self, data_dir: str, loaded: store.Loaded, password: str) -> bool:
+    def open(self, path: str, loaded: store.Loaded, password: str) -> bool:
         """Start editing. False, with nothing kept, if the text can't be edited safely."""
         if not self._edit.load(loaded.text):
             self.close_editor()
             return False
-        self._data_dir, self._loaded, self._password = data_dir, loaded, password
+        self._path, self._loaded, self._password = path, loaded, password
         self._changed()
         self._show_position()
         self._edit.setFocus()
@@ -152,7 +152,7 @@ class EditPage(QWidget):
         text = self._edit.text()
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            raw = store.save(self._data_dir, self._loaded.raw, text, self._password)
+            raw = store.save(self._path, self._loaded.raw, text, self._password)
         except (GpgError, store.StoreError) as exc:
             failure = str(exc)
         else:

@@ -47,7 +47,7 @@ class MainWindow(QMainWindow):
 
         self._settings = settings
         self._clipboard = SecretClipboard(self)
-        self._unlock_page = UnlockPage(settings.data_dir)
+        self._unlock_page = UnlockPage(settings.creds_file)
         self._unlock_page.unlocked.connect(self._unlocked)
         self._search_page = SearchPage(self._clipboard)
         self._search_page.edit_requested.connect(self._start_editing)
@@ -217,10 +217,10 @@ class MainWindow(QMainWindow):
 
         It is read again, because it may have changed since it was unlocked.
         """
-        folder = self._settings.data_dir
+        path = self._settings.creds_file
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            loaded = store.load(folder, self._password)
+            loaded = store.load(path, self._password)
         except WrongPassword:
             return (
                 "The credential file has been replaced by one with a different master "
@@ -230,7 +230,7 @@ class MainWindow(QMainWindow):
             return str(exc)
         finally:
             QApplication.restoreOverrideCursor()
-        if not self._edit_page.open(folder, loaded, self._password):
+        if not self._edit_page.open(path, loaded, self._password):
             return (
                 "The file contains characters that the editor would change, so it has not "
                 "been opened for editing. Nothing was changed."
@@ -255,7 +255,7 @@ class MainWindow(QMainWindow):
             self._check_quoting(maybe_escaped(parsed.entries))
 
     def _check_quoting(self, found: list[Entry]) -> None:
-        """Once per credential file, list the entries that might copy wrongly because
+        """Once for the chosen credential file, list the entries that might copy wrongly because
         they were written with quoting that isn't part of the password."""
         if found:
             messages.listing(
@@ -263,16 +263,16 @@ class MainWindow(QMainWindow):
                 f"Check these entries — {APP_NAME}",
                 "Usernames and passwords are copied exactly as written in the file. The "
                 "ones for these services contain a backslash, a quote or repeated spaces. "
-                "Please check that those characters really belong there. This list is "
-                "shown only once.",
+                "Please check that those characters really belong there. This list isn't "
+                "shown again unless you switch to another file.",
                 [entry.name for entry in found],
             )
             # Closed by the idle lock, so nobody was there to read it.
             if self._locked():
                 return
         self._settings = self._settings._replace(quoting_checked=True)
-        # Another folder may have been chosen for the next start. Saving would undo that.
-        if load_settings()[0].data_dir != self._settings.data_dir:
+        # Another file may have been chosen for the next start. Saving would undo that.
+        if load_settings()[0].creds_file != self._settings.creds_file:
             return
         try:
             save_settings(self._settings)
@@ -281,7 +281,7 @@ class MainWindow(QMainWindow):
             pass
 
     def _open_settings(self) -> None:
-        """Always available, but a folder that is in use stays in use.
+        """Always available, but a file that is in use stays in use.
 
         While a file is unlocked, or unsaved edits wait behind the Unlock screen, the
         choice is only saved, for the next start. Otherwise it applies at once.
@@ -312,4 +312,4 @@ class MainWindow(QMainWindow):
         finally:
             self._settings_open = False
         if self._locked():
-            self._unlock_page.refresh(self._settings.data_dir)
+            self._unlock_page.refresh(self._settings.creds_file)

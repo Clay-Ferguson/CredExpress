@@ -2,8 +2,9 @@
 # CredExpress launcher, for development.
 #
 # uv builds/refreshes the virtualenv from pyproject.toml on every run, so there
-# is no install step. Usage: ./start.sh
-# (The data folder comes from ~/.config/credexpress/credexpress-config.yaml.)
+# is no install step. Usage: ./start.sh [FILE.gpg]
+# (The credential file comes from ~/.config/credexpress/credexpress-config.yaml.
+# Naming one here saves it there.)
 #
 # Use only the installed package with real credentials: this folder is writable by
 # more than the program that is about to be handed the master password.
@@ -23,4 +24,14 @@ fi
 # wanted here, so drop the variable rather than read past the warning.
 unset VIRTUAL_ENV
 
-exec uv run --directory "${HERE}" python -m credexpress "$@"
+# --directory below changes the current folder, so a relative path has to be made
+# absolute first.
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    "" | /* | -*) args+=("$arg") ;;
+    *) args+=("$PWD/$arg") ;;
+  esac
+done
+
+exec uv run --directory "${HERE}" python -m credexpress "${args[@]}"

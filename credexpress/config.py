@@ -1,8 +1,9 @@
-"""The config file: which folder holds the credential file. No Qt, and no secrets.
+"""The config file: which credential file to use. No Qt, and no secrets.
 
 One YAML file at `CONFIG_PATH`. `load_settings()` and `save_settings()` are the
 whole of what the rest of the app needs, and `problem()` is the one rule for "good
-enough to start with", shared by the startup check and the dialog's Save button.
+enough to start with", shared by the startup check, the command line and the
+dialog's Save button.
 """
 
 from __future__ import annotations
@@ -21,20 +22,23 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "data")
 # The app's logo: the window's own icon, and the picture on the Unlock screen.
 ICON = os.path.join(DATA_DIR, "credexpress.png")
 
+# What the name of a credential file has to end with.
+EXTENSION = ".gpg"
+
 HEADER = "# CredExpress configuration. Edit here or from Options > Settings.\n"
 
 
 class Settings(NamedTuple):
-    """The data folder as an absolute path ("" means not set), and whether the user
-    has been shown the one-time list of entries that may contain stray quoting."""
+    """The credential file as an absolute path ("" means not set), and whether the user
+    has been shown the one-time list of its entries that may contain stray quoting."""
 
-    data_dir: str = ""
+    creds_file: str = ""
     quoting_checked: bool = False
 
-    def with_data_dir(self, data_dir: str) -> Settings:
-        """These settings for `data_dir`. Another folder means another file, which
-        the one-time check hasn't seen."""
-        return Settings(data_dir, self.quoting_checked and data_dir == self.data_dir)
+    def with_creds_file(self, creds_file: str) -> Settings:
+        """These settings for `creds_file`. The one-time check hasn't seen another
+        file. Only the current one is remembered, so going back to it checks it again."""
+        return Settings(creds_file, self.quoting_checked and creds_file == self.creds_file)
 
 
 def normalize(path: str) -> str:
@@ -66,10 +70,10 @@ def load_settings() -> tuple[Settings, str | None]:
         return Settings(), None
     if not isinstance(loaded, dict):
         return Settings(), "The config file does not contain a YAML mapping."
-    data_dir = loaded.get("data_dir")
+    creds_file = loaded.get("creds_file")
     return (
         Settings(
-            data_dir=normalize(data_dir) if isinstance(data_dir, str) else "",
+            creds_file=normalize(creds_file) if isinstance(creds_file, str) else "",
             quoting_checked=loaded.get("quoting_checked") is True,
         ),
         None,
@@ -107,13 +111,41 @@ def save_settings(settings: Settings) -> None:
 def problem(settings: Settings) -> str | None:
     """What stops `settings` from being used, or None if nothing does.
 
-    The folder must exist already: the folder picker can create one, so there is no
-    need to guess at creating one from a typo.
+    The file itself may be missing, because the Unlock screen offers to create it. Its
+    folder may not: that is more likely a typo than a wish for a new folder.
     """
-    if not settings.data_dir:
-        return "Choose the folder that holds your credential file."
-    if not os.path.isdir(settings.data_dir):
-        return "The data folder does not exist."
+    path = settings.creds_file
+    if not path:
+        return (
+            "Choose your credential file, or type the full path of a new one. Its name "
+            f"must end with {EXTENSION}."
+        )
+    # splitext, so that a file named just ".gpg" is refused too.
+    if os.path.splitext(path)[1] != EXTENSION:
+        return f"The file name must end with {EXTENSION}."
+    if os.path.isdir(path):
+        return "That is a folder, not a file."
+    if not os.path.isdir(os.path.dirname(path)):
+        return "The folder for that file does not exist."
+    return None
+
+
+def use_file(path: str) -> str | None:
+    """Make `path`, from the command line, the credential file from now on.
+
+    What went wrong, with the config left as it was, or None if nothing did. A config
+    that can't be read is replaced, since the file is the one thing it is there to say.
+    """
+    # Not normalize(): the shell has expanded any `~` already, and spaces around a
+    # name that comes from the shell are part of it.
+    settings = load_settings()[0].with_creds_file(os.path.abspath(path) if path else "")
+    issue = problem(settings)
+    if issue:
+        return issue
+    try:
+        save_settings(settings)
+    except OSError as exc:
+        return f"{CONFIG_PATH} could not be saved: {exc.strerror}."
     return None
 
 

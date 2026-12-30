@@ -47,7 +47,7 @@ class Editing(WithWindow):
         return mock.patch.object(messages, "question", return_value=answer)
 
     def on_disk(self):
-        return store.load(self.dir, PASSWORD).text
+        return store.load(self.path, PASSWORD).text
 
     def shown(self):
         return self.window._screens.currentWidget()
@@ -107,7 +107,7 @@ class Opening(Editing):
         # What the message says to do.
         self.assertIn("Close CredExpress and open it again", problem)
         self.assertTrue(self.window.close())
-        again = MainWindow(Settings(self.dir, True))
+        again = MainWindow(Settings(self.path, True))
         self.addCleanup(again.deleteLater)
         self.addCleanup(again._edit_lock.release)
         again._unlock_page._field.setText("another FAKE password")
@@ -183,7 +183,7 @@ class OpeningAtTheSelectedEntry(Editing):
         # Before the editor has been shown once, it doesn't have its real size.
         self.write("".join(f">Service {n:03}, user, FAKE{n}\n" for n in range(300)))
         self.assertTrue(self.window.close())
-        self.window = MainWindow(Settings(self.dir, True))
+        self.window = MainWindow(Settings(self.path, True))
         self.addCleanup(self.window.deleteLater)
         self.addCleanup(self.window._edit_lock.release)
         self.window.show()
@@ -408,7 +408,7 @@ class Locking(Editing):
 
     def test_the_quoting_list_is_shown_again_if_nobody_saw_it(self):
         self.window.lock()
-        self.window._settings = Settings(self.dir, False)
+        self.window._settings = Settings(self.path, False)
         self.lock_during(self.unlock)
         self.assertFalse(self.window._settings.quoting_checked)
 
@@ -418,7 +418,7 @@ class Locking(Editing):
         self.unlock()
         self.assertEqual(self.edit.text(), TEXT + ADDED)
 
-    def test_so_is_its_folder_chooser(self):
+    def test_so_is_its_file_chooser(self):
         def browse():
             dialog = QApplication.activeModalWidget()
             assert isinstance(dialog, main_window.SettingsDialog)
@@ -429,11 +429,10 @@ class Locking(Editing):
         self.assert_nothing_kept()
 
     def test_unsaved_edits_are_still_saved_where_they_came_from(self):
-        other = os.path.join(self.dir, "other")
-        os.mkdir(other)
+        other = os.path.join(self.dir, "other.gpg")
 
         def choose(dialog):
-            dialog._folder.setText(other)
+            dialog._file.setText(other)
             dialog._save()
             return dialog.result()
 
@@ -441,13 +440,13 @@ class Locking(Editing):
         self.window.lock()
         with mock.patch.object(main_window.SettingsDialog, "exec", choose):
             settings_item(self.window).trigger()
-        self.assertEqual(config.load_settings()[0].data_dir, other)
+        self.assertEqual(config.load_settings()[0].creds_file, other)
         self.assertIn("unsaved changes", self.unlock_page._caption.text())
         self.unlock()
         self.page._save_button.click()
         self.assertEqual(self.on_disk(), TEXT + ADDED)
-        self.assertEqual(os.listdir(other), [])
-        # Edit reads the file again, from the same folder.
+        self.assertFalse(os.path.exists(other))
+        # Edit reads the file again, from the same path.
         self.assertEqual(self.open(), [QUESTION])
         self.assertEqual(self.edit.text(), TEXT + ADDED)
 

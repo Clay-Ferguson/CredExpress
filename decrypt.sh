@@ -7,8 +7,8 @@
 # It asks for the file and the master password, and needs only bash, gpg and less.
 #
 # Don't type a real master password into the copy in the project folder, which
-# other programs can change. Keep a copy with a backup of creds.md.gpg, on a USB
-# stick for example, and run that one. If the stick won't let it run:
+# other programs can change. Keep a copy with a backup of your credential file, on a
+# USB stick for example, and run that one. If the stick won't let it run:
 #
 #   bash decrypt.sh
 #

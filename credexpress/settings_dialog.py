@@ -1,10 +1,10 @@
-"""The Settings dialog: which folder holds the credential file.
+"""The Settings dialog: which credential file to use.
 
 Save stays disabled until `config.problem()` has nothing to say about what's typed,
 the same rule the startup check uses, and a hint under the field says what is still
 wrong, so the dialog explains itself when it opens unasked on a first run.
 
-The desktop's folder chooser only works while the app's memory is readable. Once a
+The desktop's file chooser only works while the app's memory is readable. Once a
 password has been typed it stays protected, and Qt's own chooser is used instead: see
 `MainWindow._open_settings()`.
 """
@@ -28,6 +28,7 @@ from windowchrome import apply_frame
 from . import APP_NAME, UI_POINT_SIZE, messages
 from .config import (
     CONFIG_PATH,
+    EXTENSION,
     Settings,
     nearest_existing_dir,
     normalize,
@@ -41,7 +42,7 @@ MIN_WIDTH = 640
 
 
 class SettingsDialog(QDialog):
-    """Edit the data folder. Accepted only once saved."""
+    """Edit the path of the credential file. Accepted only once saved."""
 
     def __init__(
         self,
@@ -75,19 +76,19 @@ class SettingsDialog(QDialog):
             warning.setWordWrap(True)
             layout.addWidget(warning)
 
-        caption = QLabel("Data folder, where creds.md.gpg is kept:")
-        self._folder = QLineEdit(settings.data_dir)
-        self._folder.setStyleSheet(field_style("QLineEdit"))
-        self._folder.textChanged.connect(self._validate)
-        caption.setBuddy(self._folder)
+        caption = QLabel(f"Credential file, with its full path ({EXTENSION}):")
+        self._file = QLineEdit(settings.creds_file)
+        self._file.setStyleSheet(field_style("QLineEdit"))
+        self._file.textChanged.connect(self._validate)
+        caption.setBuddy(self._file)
         browse = button("Browse…")
         # Enter in the field should mean Save, not "open a chooser".
         browse.setAutoDefault(False)
         browse.clicked.connect(self._browse)
         # The padded button is taller than a line edit; matched, they read as one.
-        self._folder.setMinimumHeight(browse.sizeHint().height())
+        self._file.setMinimumHeight(browse.sizeHint().height())
         row = QHBoxLayout()
-        row.addWidget(self._folder, 1)
+        row.addWidget(self._file, 1)
         row.addWidget(browse)
         layout.addWidget(caption)
         layout.addLayout(row)
@@ -96,9 +97,9 @@ class SettingsDialog(QDialog):
         self._hint.setWordWrap(True)
         layout.addWidget(self._hint)
         if in_use:
-            # `MainWindow._open_settings()` keeps using the current folder.
+            # `MainWindow._open_settings()` keeps using the current file.
             later = QLabel(
-                "Your credential file is in use, so a different folder takes effect the "
+                "Your credential file is in use, so a different one takes effect the "
                 f"next time you start {APP_NAME}."
             )
             later.setWordWrap(True)
@@ -122,7 +123,7 @@ class SettingsDialog(QDialog):
         self._validate()
 
     def _current(self) -> Settings:
-        return self._saved.with_data_dir(normalize(self._folder.text()))
+        return self._saved.with_creds_file(normalize(self._file.text()))
 
     def _validate(self) -> None:
         issue = problem(self._current())
@@ -148,13 +149,16 @@ class SettingsDialog(QDialog):
         return self._saved
 
     def _browse(self) -> None:
-        options = QFileDialog.Option.ShowDirsOnly
+        """Pick a file that exists already. The path of a new one has to be typed."""
+        options = QFileDialog.Option(0)
         if not self._desktop_chooser:
-            options |= QFileDialog.Option.DontUseNativeDialog
-        start = nearest_existing_dir(self._folder.text())
-        chosen = QFileDialog.getExistingDirectory(self, "Data folder", start, options)
+            options = QFileDialog.Option.DontUseNativeDialog
+        start = nearest_existing_dir(self._file.text())
+        chosen, _ = QFileDialog.getOpenFileName(
+            self, "Credential file", start, f"GPG files (*{EXTENSION})", options=options
+        )
         if chosen:
-            self._folder.setText(chosen)
+            self._file.setText(chosen)
 
     def _save(self) -> None:
         """Write the setting, and close only if that worked."""

@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import subprocess
 import sys
 import unittest
@@ -97,10 +98,11 @@ class Errors(unittest.TestCase):
 
 class Startup(unittest.TestCase):
     def test_settings_open_first_only_when_needed(self):
+        saved = Settings("/tmp/a.gpg")
         with mock.patch.object(main, "SettingsDialog") as dialog:
             dialog.return_value.exec.return_value = 0
-            with mock.patch.object(main, "load_settings", return_value=(Settings("/tmp"), None)):
-                self.assertEqual(main.ensure_settings(), Settings("/tmp"))
+            with mock.patch.object(main, "load_settings", return_value=(saved, None)):
+                self.assertEqual(main.ensure_settings(), saved)
             dialog.assert_not_called()
             with mock.patch.object(main, "load_settings", return_value=(Settings(), None)):
                 self.assertIsNone(main.ensure_settings())
@@ -132,14 +134,41 @@ class Startup(unittest.TestCase):
 
     def test_unexpected_arguments_are_refused(self):
         with (
-            mock.patch.object(sys, "argv", ["credexpress", "x"]),
+            mock.patch.object(sys, "argv", ["credexpress", "a.gpg", "b.gpg"]),
             mock.patch.object(sys, "excepthook"),
             mock.patch.object(sys, "unraisablehook"),
             mock.patch.object(main, "hardening"),
+            mock.patch.object(main, "use_file") as use_file,
             contextlib.redirect_stderr(io.StringIO()),
             self.assertRaises(SystemExit),
         ):
             main.main()
+        use_file.assert_not_called()
+
+    def test_a_file_on_the_command_line_is_the_one_used(self):
+        config.save_settings(Settings("/tmp/old.gpg", True))
+        self.addCleanup(os.unlink, config.CONFIG_PATH)
+        with mock.patch.object(sys, "argv", ["credexpress", "/tmp/new.gpg"]):
+            main.read_command_line()
+        self.assertEqual(main.ensure_settings(), Settings("/tmp/new.gpg", False))
+        # And without one, it still is.
+        with mock.patch.object(sys, "argv", ["credexpress"]):
+            main.read_command_line()
+        self.assertEqual(main.ensure_settings(), Settings("/tmp/new.gpg", False))
+
+    def test_a_file_that_cannot_be_used_ends_the_app_and_says_why(self):
+        config.save_settings(Settings("/tmp/old.gpg", True))
+        self.addCleanup(os.unlink, config.CONFIG_PATH)
+        printed = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["credexpress", "/tmp/creds.txt"]),
+            contextlib.redirect_stderr(printed),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            main.read_command_line()
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("must end with .gpg", printed.getvalue())
+        self.assertEqual(config.load_settings()[0], Settings("/tmp/old.gpg", True))
 
     def test_the_config_never_mentions_a_secret(self):
-        self.assertEqual(config.Settings._fields, ("data_dir", "quoting_checked"))
+        self.assertEqual(config.Settings._fields, ("creds_file", "quoting_checked"))

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from credexpress import gpg, store
+from credexpress import gpg
 
 PASSWORD = "fake master pässword \"quoted\" back\\slash"
 SECRET = "FAKE-s3cret, with \"quotes\" \\ and\u00a0nbsp"
@@ -31,14 +31,15 @@ class FastGpg(unittest.TestCase):
 
 
 class WithDataDir(FastGpg):
-    """`self.dir` is a new data folder holding TEXT, encrypted with PASSWORD."""
+    """`self.path` is a credential file in the new folder `self.dir`. It holds TEXT,
+    encrypted with PASSWORD."""
 
     def setUp(self):
         super().setUp()
         folder = tempfile.TemporaryDirectory(prefix="credexpress-data-")
         self.addCleanup(folder.cleanup)
         self.dir = folder.name
-        self.path = store.creds_path(self.dir)
+        self.path = os.path.join(self.dir, "creds.md.gpg")
         self.write(TEXT)
 
     def write(self, text, password=PASSWORD):
