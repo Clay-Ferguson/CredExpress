@@ -18,7 +18,8 @@
 #   /usr/lib/credexpress/credexpress/                      the app, including data/
 #                                                (the window icon)
 #   /usr/lib/credexpress/windowchrome/                copy of ../windowchrome
-#   /usr/lib/credexpress/docs/                        the User Guide (help.DOCS_DIR)
+#   /usr/lib/credexpress/docs/                        the User Guide (help.DOCS_DIR), and the
+#                                                Developer Guide beside it
 #   /usr/share/applications/credexpress.desktop       menu entry
 #   /usr/share/icons/hicolor/*/apps/credexpress.png   themed icon, every size
 #   /etc/apport/report-ignore/credexpress             no crash reports for gpg

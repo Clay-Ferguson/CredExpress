@@ -8,7 +8,7 @@ CredExpress is a PyQt6 desktop password manager for one user on Linux. All crede
 
 There is one window with three screens (Unlock, Search, Edit). It follows the sibling app `../Postit` in structure, styling and packaging, and shares the `../windowchrome` library with it. The menu bar and the User Guide window follow `../Crenel`.
 
-The modules are heavily commented, and the comments record *why*. Many lines that look like needless complication were put there after a test showed the simple version leaking a password. Read the comments at a site, and [Security rules](#security-rules) below, before "simplifying" anything. See `README.md` for the file format and the saving steps, and `docs/USER_GUIDE.md` for end-user documentation.
+The modules are heavily commented, and the comments record *why*. Many lines that look like needless complication were put there after a test showed the simple version leaking a password. Read the comments at a site, and [Security rules](#security-rules) below, before "simplifying" anything. See `docs/DEVELOPER_GUIDE.md` for the file format, the saving steps and packaging, and `docs/USER_GUIDE.md` for end-user documentation. `README.md` is for end users too, and its only technical part is the Architecture section at the end, so technical detail goes in the Developer Guide.
 
 ## Rules for working here
 
@@ -113,6 +113,7 @@ Known limits, which the docs state and should go on stating: root can read the m
 - **Don't set `applicationDisplayName`.** Qt appends it to every window title that isn't exactly it. Each window spells out its own title.
 - **`setDesktopFileName("credexpress")` ties the window to `credexpress.desktop`.** Renaming either one breaks the icon in the dock.
 - **Empty a password field with `setText("")`,** not `clear()`, which keeps the old text in the undo history. `take_text()` does this.
+- **A markdown link in `docs/` must not lead outside that folder.** The package ships all of `docs/` but not `README.md` or `AGENTS.md`, and `build-deb.sh` stops at a link to a file that isn't there.
 - **Every picture in `docs/USER_GUIDE.md` needs a description between its brackets.** Qt silently leaves out one written as `![](…)`. `tests/test_menus.py` checks this, and that every link leads somewhere.
 - **A test that opens a dialog nobody answers would wait for ever.** `tests/__init__.py` prints where it is and gives up after 60 seconds. A test that opens the editor has to release its edit lock, or the next one meets a real "being edited in another window" box.
 

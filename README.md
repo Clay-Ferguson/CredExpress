@@ -1,69 +1,96 @@
 # CredExpress
 
-A personal password manager for one user on Linux. All your credentials live in one GPG-encrypted text file, which can have any name ending in `.gpg`. CredExpress does two things with it:
+A personal password manager for one user on Linux. All your usernames and passwords live in one encrypted file on your own computer, and one master password opens it.
 
-1. **Find and copy.** Search by service name, then copy the username or password. The password is never shown, and it can only be pasted for 20 seconds.
-2. **Edit.** Open the whole file as plain text, at the entry selected in the list, change it, and save it encrypted again.
+CredExpress does two things with that file:
 
-Decrypted text exists only in the app's memory. It is never written to disk, not even to a temporary file, and the only program it is handed to is `gpg`. The file stays an ordinary GPG file, so `gpg -d` can always open it without CredExpress.
+1. **Find and copy.** Type part of a service's name, press **Enter**, and paste the password where you need it. The password is never shown, and it can only be pasted for 20 seconds.
+2. **Edit.** Open the whole file as plain text, right inside the app, change it, and save it encrypted again.
 
-![](docs/img/credexpress-search.png)
+There is no account, no cloud and no browser extension. The file is an ordinary GPG file, so you can always open it without CredExpress.
 
-> **Use only the installed package with your real credentials.** Its files belong to root, so other programs you run can't change them. This project folder is different: anything running as you, or in a virtual machine that shares the folder, could alter the program that takes your master password. `./start.sh` is for development, with fake data.
+![The Search screen: a list of services and usernames](docs/img/credexpress-search.png)
+
+## Features
+
+- **Quick search** that narrows the list as you type.
+- **Copying without showing.** Search never displays a password, which helps when someone is looking or your screen is shared.
+- **Copied passwords expire** after 20 seconds, or as soon as you close the app.
+- **Simple editing.** Your entries are lines of plain text, with a Find bar to get around. You can add your own headings and notes, and they are encrypted too.
+- **Automatic backups.** Every save keeps the previous version, encrypted, in a `bak` folder beside your file.
+- **Careful saving.** The new version is checked before it replaces the old one. If anything goes wrong, your file stays as it was.
+- **Automatic locking** after 5 minutes without input. Unsaved changes are kept, behind the master password.
+- **Any file you like.** An existing file made with `gpg -c` works as it is, or CredExpress can create a new one.
+- **A built-in User Guide,** under **Options ▸ User Guide**.
 
 ## Installing
 
-```bash
-packaging/build-deb.sh
-sudo apt install --reinstall ./dist/credexpress_0.1.0_all.deb
-```
-
-`--reinstall` matters when installing over an earlier build: a rebuild keeps the version from `pyproject.toml`, and apt skips a `.deb` whose version is already installed without looking at its contents.
-
-Or run `./build.sh`, which does both: it builds the package, then asks whether to install it (default no).
-
-The package works on Debian-based distributions that carry `python3-pyqt6` and Python 3.11 or newer. It installs:
-
-| Path | What it is |
-|---|---|
-| `/usr/bin/credexpress` | The launcher. It also keeps the app's memory out of swap, where the system allows that. |
-| `/usr/lib/credexpress/` | The `credexpress` package, a copy of `windowchrome`, and `docs/`, which **Options ▸ User Guide** opens. |
-| `/usr/share/applications/credexpress.desktop` | The application-menu entry. |
-| `/usr/share/icons/hicolor/*/apps/credexpress.png` | The menu and dock icon, at every size. |
-| `/etc/apport/report-ignore/credexpress` | Tells Ubuntu's crash reporter not to save reports about `gpg`, which could contain your passwords. This covers every use of `gpg` on the computer. |
-
-PyQt6 and PyYAML aren't bundled. The package depends on the distribution's own `python3-pyqt6`, `python3-yaml` and `gpg`, which `apt` installs along with it. `uv` isn't needed.
-
-Building needs only `dpkg-deb`, which every Debian system has, and the `windowchrome` checkout described below. Before packing, the script checks that every import between modules resolves to a file that was copied, that the window icon and the User Guide are there, that fake entries are read correctly, that crash reports are turned off for `gpg`, and that the modules import (only the Qt-free ones if the build machine's `python3` has no PyQt6).
-
-The package's Maintainer field comes from your `git config user.name` and `user.email`. Without git, or to override it, set it yourself:
+CredExpress installs as a package on Ubuntu and other Debian-based distributions. If you have the `.deb` file, run this in the folder that holds it:
 
 ```bash
-CREDEXPRESS_MAINTAINER="Name <email>" packaging/build-deb.sh
+sudo apt install ./credexpress_0.1.0_all.deb
 ```
 
-When installing from inside your home folder, `apt` may end with a notice that the download was "performed unsandboxed as root". It's harmless, and the package still installs normally.
+To build the package from this project instead, first put a copy of [windowchrome](https://github.com/Clay-Ferguson/windowchrome) in a folder beside this one. Then run the following, which builds the package and offers to install it:
 
-Remove the package with `sudo apt remove credexpress`. Your credential file, its backups and `~/.config/credexpress` are untouched.
+```bash
+./build.sh
+```
 
-## The credential file
+Afterwards, "CredExpress" appears in your application launcher. The first time you open it, it asks which file holds your credentials, or where to create one.
+
+To remove it, run `sudo apt remove credexpress`. Your credential file, its backups and your settings are untouched.
+
+> **Use only the installed package with your real credentials.** Other programs you run can't change the installed files, but they could change the ones in this project folder, and so alter the program that takes your master password. The `./start.sh` script here is for development, with fake data.
+
+## Your credential file
+
+Each entry is one line:
 
 ```
 # Section headers and any other lines are ignored by search
 >Service Name, username, password
 ```
 
-- An entry has `>` as the very first character of its line.
-- The first two commas separate the three parts, so a password may contain commas.
-- Spaces and tabs around each part are dropped. Everything else is copied exactly as written: there is no quoting and no escaping.
-- The username may be empty. An entry with no password is left out of the list.
-- An entry with fewer than two commas can't be read. Search reports it by line number, never by its contents.
+An entry starts with `>`, and commas separate its three parts. Only the first two commas count, so a password may contain commas. Write each password exactly as it is, without adding quotes or backslashes.
 
-A file made with plain `gpg -c` works as it is, as long as its name ends with `.gpg`. If you give CredExpress the path of a file that doesn't exist yet, it offers to create it.
+The file can have any name that ends with `.gpg`. To switch to another file, use **Options ▸ Settings**, or name the file when you start CredExpress from a terminal:
+
+```bash
+credexpress ~/Documents/work.gpg
+```
+
+CredExpress remembers that choice for the next time.
+
+**The master password can't be recovered.** If you forget it, nothing can open the file. Keep a copy of the file somewhere else too, such as on a USB stick, because the automatic backups are on the same disk.
+
+## Security
+
+What CredExpress does to protect your passwords:
+
+- **Strong encryption.** `gpg` encrypts the file with AES-256, set up so that guessing the master password is slow.
+- **Nothing decrypted is saved.** Your passwords are decrypted only in memory, never into a file.
+- **Other programs are kept out.** CredExpress stops the other programs you run from reading its memory. Part of that depends on a Linux setting that Ubuntu has on from the start. If your system doesn't, the Unlock screen warns you, and the User Guide explains how to change it.
+- **Passwords don't stay on the clipboard,** even on desktops that keep their own copy of what you copied.
+- **Edit asks before it shows anything,** because the editor displays every password.
+- **It makes no network connections.**
+
+What it can't protect against:
+
+- Anyone with root access, or anyone sitting at your computer, can get at the passwords while the app is unlocked.
+- The desktop sees every key you type, as it does in every app.
+- A harmful program that already runs under your account could imitate CredExpress and ask for your master password, or slip its own code into CredExpress as it starts.
+- Traces can stay in memory until the app is closed, even after it locks.
+- Hibernation writes memory to disk, which matters if the disk isn't encrypted.
+- On systems with a crash reporter other than Ubuntu's, a crash of `gpg` could leave a report that contains passwords.
+- A clipboard history tool may keep what it sees, and some apps remember what was pasted into them.
+- **Screen readers can't read CredExpress.** The service they rely on would show the whole file to any program that asked.
+
+CredExpress was built and tested on Ubuntu with GNOME on Wayland. The clipboard protection in particular hasn't been tried on other desktops.
 
 ## Reading the file in an emergency
 
-If CredExpress can't be run, `decrypt.sh` shows the whole file in a terminal, a page at a time. It needs only `bash`, `gpg` and `less`. It asks for the path of the file and the master password, and never writes the decrypted text to a file.
+If CredExpress can't be run, the `decrypt.sh` script shows the whole file in a terminal, a page at a time. It asks for the path of the file and the master password, and never writes the decrypted text to a file.
 
 ```bash
 ./decrypt.sh
@@ -71,115 +98,26 @@ If CredExpress can't be run, `decrypt.sh` shows the whole file in a terminal, a 
 
 Space shows the next page, `/word` searches, and `q` quits and takes the text off the screen.
 
-It isn't part of the installed package. **Keep a copy with a backup of your credential file,** on a USB stick for example, and use that one with your real master password, not the one in this folder, for the reason given at the top. It protects less than the app does: while it runs, other programs running as you could read what passes between it and `gpg`.
+It isn't part of the installed package. **Keep a copy with a backup of your credential file,** on a USB stick for example, and use that one with your real master password, not the one in this folder. It protects less than the app does: while it runs, other programs you run could read what passes between it and `gpg`.
 
-## Saving
+## Learning more
 
-Saving checks everything before it replaces anything:
+The [User Guide](docs/USER_GUIDE.md) walks through everything, from the first launch to restoring a backup. The app shows the same guide under **Options ▸ User Guide**.
 
-1. If the file on disk changed since it was opened, saving stops and says so.
-2. The text is encrypted in memory, decrypted again, and compared with the original text.
-3. The current file is copied to a `bak` folder beside it, as `<file name>-<unix time>`: for example `bak/creds.md.gpg-1798518191`. If that fails, nothing is saved.
-4. The new file replaces the old one in a single step.
+## Architecture
 
-A failure at any point leaves the credential file as it was, and your text still in the editor. Backups are encrypted too, and are never deleted by CredExpress.
+CredExpress is a native Linux desktop application written in **Python**, with a user interface built from **PyQt6** (Qt 6) widgets. It isn't a web or Electron app, and it has no server and no database.
 
-## Settings
-
-There is one setting, the full path of your credential file. Its name has to end with `.gpg`. CredExpress asks for it on first run, and again if the folder it is in disappears. To change it, use **Options ▸ Settings**. On the Unlock screen the change applies at once. While your credentials are unlocked, or unsaved changes are waiting, it takes effect the next time CredExpress starts. The setting is stored in `~/.config/credexpress/credexpress-config.yaml`, which never holds a secret:
-
-```yaml
-# CredExpress configuration. Edit here or from Options > Settings.
-creds_file: /home/you/Documents/credentials/creds.md.gpg
-quoting_checked: true
-```
-
-`quoting_checked` records that a one-time list has been shown, of entries that may contain stray quotes or backslashes. It starts over when you switch to another file.
-
-### Switching files from the command line
-
-```bash
-credexpress ~/Documents/work.gpg
-```
-
-This saves the file as the setting before the app starts, so it is also the one used every time after that. To go back, name the other file the same way, or use **Options ▸ Settings**. Only the current file is remembered. If the name doesn't end with `.gpg`, or its folder doesn't exist, CredExpress says so in the terminal and stops, and the setting stays as it was. A copy that is already running keeps using its own file.
-
-## Security
-
-What CredExpress does to keep secrets in its own memory:
-
-- **Encryption** is done entirely by `gpg`: AES-256, with the highest work factor `gpg` accepts, so that guessing the master password is slow.
-- **The clipboard** never gets the password as ordinary text. CredExpress answers each paste itself, and stops after 20 seconds or when it closes. Simply clearing the clipboard doesn't work on GNOME, which keeps its own copy of anything copied and brings it back.
-- **Other programs you run** can't read its memory, the data it exchanges with `gpg`, or the open editor through the desktop's accessibility service. For `gpg`, and for the app while it starts, that depends on the Linux setting `kernel.yama.ptrace_scope` being 1 or higher, as it is on Ubuntu. Where it isn't, the Unlock screen shows a warning, and the User Guide explains how to change it.
-- **Crashes** don't write its memory to disk, and error messages never quote your data. On Ubuntu, the installed package also stops crash reports about `gpg`, which holds your passwords while it works. A system with a different crash reporter may still save those.
-- **After 5 minutes** without input it locks. Unsaved edits are kept, behind the master password.
-- **The master password** is kept in memory from unlocking until the app locks or closes, because saving needs it.
-- **Edit asks before it shows anything,** since the editor displays every password and your screen may be shared.
-- **It makes no network connections**, and shows no notifications.
-
-What it can't protect against:
-
-- Anyone with root access can still get at the passwords while the app is unlocked, and so can anyone sitting at your computer.
-- The desktop and its input method see every key you type, as they do in every app.
-- A program that already runs as you could imitate CredExpress and ask for your master password, or get its own code loaded into CredExpress as it starts, for example with the `LD_PRELOAD` variable.
-- Python can't reliably erase memory, so traces can remain until the app is closed.
-- Hibernation writes memory to disk, which matters if the disk isn't encrypted.
-- A clipboard history tool may keep what it sees, and some apps remember what was pasted into them.
-- **Screen readers can't read CredExpress.** The accessibility service they use would show the whole file to any program that asked.
-
-It was built and tested on Ubuntu with GNOME on Wayland. The clipboard protection in particular hasn't been tried on other desktops.
-
-## Development
-
-```bash
-./start.sh     # run from the checkout, with fake data only
-./test.sh      # the tests, or ./test.sh tests.test_store for one module
-./lint.sh      # ruff, pyright and a syntax check of the shell scripts
-```
-
-You need Python 3.11+ and [uv](https://docs.astral.sh/uv/), which creates and refreshes the virtualenv from `pyproject.toml` on every run. There is no install step. `ruff` and `pyright` are fetched by `uv` on demand, and the tests use only the standard library. Both `./test.sh` and `./lint.sh` must stay clean.
-
-`./start.sh` reads the same `~/.config/credexpress` as the installed app. To keep them apart, give it a home folder of its own:
-
-```bash
-mkdir -p /tmp/cred-dev && UV_CACHE_DIR="$HOME/.cache/uv" HOME=/tmp/cred-dev ./start.sh
-```
-
-### The `windowchrome` sibling project
-
-The title bar, window border, wide scroll bar, menu styling and User Guide viewer come from **[windowchrome](https://github.com/Clay-Ferguson/windowchrome)**, a small PyQt6 library shared by several apps. It is not on PyPI. `pyproject.toml` finds it by path, in a folder that must sit beside this one:
-
-```
-projects/
-├── CredExpress/
-└── windowchrome/          <- must be a sibling, and named this
-```
-
-If it is missing, `./start.sh` fails immediately with an unresolved path dependency.
-
-## Layout
-
-| Path | What it is |
+| Part | Technology |
 |---|---|
-| `credexpress/__main__.py` | Entry point: the command line, the startup settings check, memory protection, and error reports that never include data. |
-| `credexpress/gpg.py` | Encrypting and decrypting, through the `gpg` program. No Qt. |
-| `credexpress/entries.py` | Reading the text into entries. No Qt. |
-| `credexpress/store.py` | Loading, creating, saving and backing up the file, and the lock that allows one editor at a time. No Qt. |
-| `credexpress/config.py` | The config file and its one validity rule. No Qt. |
-| `credexpress/hardening.py` | Core dumps, memory access and the accessibility service. No Qt. |
-| `credexpress/clipboard.py` | Copying a password so that it can be taken back. |
-| `credexpress/input_method.py` | Keeps field contents from the desktop's input method. |
-| `credexpress/idle.py` | Notices 5 minutes without input. |
-| `credexpress/main_window.py` | The window, its menu bar, moving between its screens, and locking. |
-| `credexpress/help.py` | The User Guide window. |
-| `credexpress/unlock_page.py`, `search_page.py`, `edit_page.py` | The three screens. |
-| `credexpress/editor.py` | The text area and the Find field. |
-| `credexpress/password_dialog.py`, `settings_dialog.py`, `messages.py` | The dialogs. |
-| `credexpress/style.py` | The shared look: buttons, fields and colors. |
-| `tests/` | The tests. Fake data only, in temporary folders. |
-| `decrypt.sh` | Shows the credential file in a terminal, for emergencies. Not in the package. |
-| `build.sh` | Runs `build-deb.sh`, then offers to `sudo apt install` the result. |
-| `packaging/` | `build-deb.sh`, the desktop entry template, and `icons/` with `source.png` and `make-icons.py`, which regenerates the icons: `uv run --no-project --with pillow packaging/icons/make-icons.py`. |
-| `docs/` | The User Guide and its screenshots. Shipped in the package, because the app shows them. |
+| Language | Python 3.11 or newer |
+| User interface | PyQt6 widgets, with [windowchrome](https://github.com/Clay-Ferguson/windowchrome), a small shared library for window frames and styling |
+| Encryption | The system's `gpg` program |
+| Credentials | One GPG-encrypted UTF-8 text file |
+| Settings | One YAML file, read with PyYAML |
+| Development tools | `uv` for the environment, `unittest` for tests, `ruff` and `pyright` for static checks |
+| Packaging | A Debian package that uses the distribution's own Python and PyQt6 |
 
-See [USER_GUIDE.md](/docs/USER_GUIDE.md) for a walkthrough aimed at using the app rather than working on it. The app shows the same file under **Options ▸ User Guide**.
+It runs as one process with one window, which has three screens: Unlock, Search and Edit. The code that handles encryption, the file format, saving and settings doesn't depend on Qt, so it is separate from the screens and can be tested without a display. `gpg` runs as a short-lived child process each time something is encrypted or decrypted, and is the only other program that is given the decrypted text, apart from the password you paste into an app.
+
+The [Developer Guide](docs/DEVELOPER_GUIDE.md) covers the rest: setting up, the code layout, the security design, testing and packaging.
