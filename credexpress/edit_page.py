@@ -23,7 +23,7 @@ from . import APP_NAME, messages, store
 from .clipboard import SecretClipboard
 from .editor import FindField, SecretEdit
 from .gpg import GpgError
-from .style import BUTTON_STYLE, button
+from .style import BUTTON_STYLE, PRIMARY_BUTTON_STYLE, button
 
 Button = messages.Button
 
@@ -68,6 +68,7 @@ class EditPage(QWidget):
         )
         buttons.setStyleSheet(BUTTON_STYLE)
         self._save_button = buttons.button(QDialogButtonBox.StandardButton.Save)
+        self._save_button.setStyleSheet(PRIMARY_BUTTON_STYLE)
         self._cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._save_and_finish)
         buttons.rejected.connect(self._cancel)

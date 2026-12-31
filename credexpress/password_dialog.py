@@ -17,7 +17,7 @@ from windowchrome import apply_frame
 
 from . import APP_NAME, UI_POINT_SIZE, input_method
 from .gpg import password_problem
-from .style import BUTTON_STYLE, field_style
+from .style import BUTTON_STYLE, PRIMARY_BUTTON_STYLE, field_style
 
 MIN_WIDTH = 520
 
@@ -74,6 +74,7 @@ class NewPasswordDialog(QDialog):
         buttons.setStyleSheet(BUTTON_STYLE)
         create = buttons.addButton("Create", QDialogButtonBox.ButtonRole.AcceptRole)
         assert create is not None
+        create.setStyleSheet(PRIMARY_BUTTON_STYLE)
         self._create = create
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)

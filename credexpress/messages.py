@@ -23,7 +23,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from windowchrome import apply_frame, apply_scrollbars
+from windowchrome import apply_buttons, apply_frame, apply_scrollbars
 
 from . import UI_POINT_SIZE
 from .style import BUTTON_STYLE, SCROLLBAR_HANDLE, field_background, field_style
@@ -43,6 +43,7 @@ def _show(
     # Left to guess, Qt would treat a path or service name containing "<b>" as markup.
     box.setTextFormat(Qt.TextFormat.PlainText)
     box.setDefaultButton(default)
+    apply_buttons(box)
     apply_frame(box)
     return Button(box.exec())
 

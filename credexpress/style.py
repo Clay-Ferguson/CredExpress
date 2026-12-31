@@ -8,20 +8,24 @@ from __future__ import annotations
 
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication, QPushButton
+from windowchrome import BUTTON_PRIMARY, button_style
 
 from . import UI_POINT_SIZE
 
-BUTTON_STYLE = f"QPushButton {{ font-size: {UI_POINT_SIZE}pt; padding: 8px 20px; }}"
+# windowchrome's shared button look (README §16) at this app's text size. PRIMARY is
+# the main action of a window, such as Save.
+BUTTON_STYLE = button_style(point_size=UI_POINT_SIZE)
+PRIMARY_BUTTON_STYLE = button_style(BUTTON_PRIMARY, point_size=UI_POINT_SIZE)
 
 # The scroll bars' handle, pinned to the gray the GTK theme's own scroll bars use, so
 # the bar matches the GTK apps beside it. Its thickness is windowchrome's (README §9).
 SCROLLBAR_HANDLE = "#777777"
 
 
-def button(text: str) -> QPushButton:
+def button(text: str, style: str = BUTTON_STYLE) -> QPushButton:
     """A button in the app's style that Enter presses while it has focus."""
     made = QPushButton(text)
-    made.setStyleSheet(BUTTON_STYLE)
+    made.setStyleSheet(style)
     made.setAutoDefault(True)
     return made
 

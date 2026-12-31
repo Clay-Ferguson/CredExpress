@@ -19,7 +19,7 @@ from . import APP_NAME, hardening, store
 from .config import ICON
 from .gpg import DamagedFile, GpgError, password_problem
 from .password_dialog import NewPasswordDialog, password_field, take_text
-from .style import button
+from .style import PRIMARY_BUTTON_STYLE, button
 
 # The logo's width and height on the screen, where there is room for it. The file has
 # twice as many pixels, which keeps it sharp on a high-resolution display.
@@ -86,7 +86,7 @@ class UnlockPage(QWidget):
             "how to change that."
         )
         self._plain_warning = _label()
-        self._unlock_button = button("Unlock")
+        self._unlock_button = button("Unlock", PRIMARY_BUTTON_STYLE)
         self._unlock_button.clicked.connect(self._unlock)
         self._create_button = button("Create it…")
         self._create_button.clicked.connect(self._create)
