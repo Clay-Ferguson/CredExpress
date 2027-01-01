@@ -1,5 +1,27 @@
 # CredExpress User Guide
 
+## Contents
+
+- [What CredExpress Is](#what-credexpress-is)
+- [Installing](#installing)
+- [First Launch](#first-launch)
+  - [If you already have a file](#if-you-already-have-a-file)
+  - [If you're starting fresh](#if-youre-starting-fresh)
+- [Unlocking](#unlocking)
+  - [Using a different file](#using-a-different-file)
+  - [If you see a warning about other programs](#if-you-see-a-warning-about-other-programs)
+- [The Menus](#the-menus)
+- [Finding and Copying a Password](#finding-and-copying-a-password)
+- [Editing Your Entries](#editing-your-entries)
+  - [Finding text](#finding-text)
+  - [Copying from the editor](#copying-from-the-editor)
+  - [Saving](#saving)
+- [Locking](#locking)
+- [Backups](#backups)
+- [Opening the File Without CredExpress](#opening-the-file-without-credexpress)
+- [What CredExpress Can't Do](#what-credexpress-cant-do)
+- [When Something Goes Wrong](#when-something-goes-wrong)
+
 ## What CredExpress Is
 
 CredExpress keeps all your usernames and passwords in one encrypted text file. You unlock it with a master password, type part of a service's name, press **Enter**, and paste the password where you need it. The password itself is never shown on the way.
