@@ -17,7 +17,7 @@ from windowchrome import apply_frame
 
 from . import APP_NAME, UI_POINT_SIZE, input_method
 from .gpg import password_problem
-from .style import BUTTON_STYLE, PRIMARY_BUTTON_STYLE, field_style
+from .style import BUTTON_STYLE, PRIMARY_BUTTON_STYLE, style_fields
 
 MIN_WIDTH = 520
 
@@ -36,7 +36,7 @@ def password_field(name: str) -> QLineEdit:
     field.setEchoMode(QLineEdit.EchoMode.Password)
     # So that input methods neither learn from it nor suggest anything.
     field.setInputMethodHints(field.inputMethodHints() | input_method.SENSITIVE)
-    field.setStyleSheet(field_style("QLineEdit"))
+    style_fields(field)
     return field
 
 

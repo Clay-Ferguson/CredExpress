@@ -20,12 +20,12 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from windowchrome import apply_scrollbars
+from windowchrome import apply_scrollbars, text_area_background
 
 from . import UI_POINT_SIZE
 from .clipboard import SecretClipboard
 from .entries import Entry, Parsed, matching
-from .style import SCROLLBAR_HANDLE, button, field_background, field_style
+from .style import SCROLLBAR_HANDLE, button, list_style, style_fields
 
 # These move through the list even while the search field has focus.
 LIST_KEYS = (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown)
@@ -57,7 +57,7 @@ class SearchPage(QWidget):
         self._search.setAccessibleName("Search by service name")
         self._search.setPlaceholderText("Search by service name")
         self._search.setClearButtonEnabled(True)
-        self._search.setStyleSheet(field_style("QLineEdit"))
+        style_fields(self._search)
         self._search.textChanged.connect(self._filter)
         self._search.returnPressed.connect(self._copy_password)
         self._search.installEventFilter(self)
@@ -74,8 +74,8 @@ class SearchPage(QWidget):
         self._list.header().setStyleSheet(
             f"QHeaderView::section {{ font-size: {UI_POINT_SIZE}pt; padding: 4px 6px; }}"
         )
-        self._list.setStyleSheet(field_style("QTreeWidget"))
-        apply_scrollbars(self._list, field_background(), SCROLLBAR_HANDLE)
+        self._list.setStyleSheet(list_style("QTreeWidget"))
+        apply_scrollbars(self._list, text_area_background(), SCROLLBAR_HANDLE)
         self._list.currentItemChanged.connect(self._update_buttons)
         # Enter while the list has focus, and a double click.
         self._list.itemActivated.connect(self._copy_password)

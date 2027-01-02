@@ -35,7 +35,7 @@ from .config import (
     problem,
     save_settings,
 )
-from .style import BUTTON_STYLE, PRIMARY_BUTTON_STYLE, button, field_style
+from .style import BUTTON_STYLE, PRIMARY_BUTTON_STYLE, button, style_fields
 
 # Wide enough for a typical home-folder path without scrolling the field.
 MIN_WIDTH = 640
@@ -78,7 +78,7 @@ class SettingsDialog(QDialog):
 
         caption = QLabel(f"Credential file, with its full path ({EXTENSION}):")
         self._file = QLineEdit(settings.creds_file)
-        self._file.setStyleSheet(field_style("QLineEdit"))
+        style_fields(self._file)
         self._file.textChanged.connect(self._validate)
         caption.setBuddy(self._file)
         browse = button("Browse…")

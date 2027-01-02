@@ -6,9 +6,14 @@ except `UI_POINT_SIZE`.
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication, QPushButton
-from windowchrome import BUTTON_PRIMARY, button_style
+from PyQt6.QtGui import QPalette
+from PyQt6.QtWidgets import QApplication, QLineEdit, QPushButton
+from windowchrome import (
+    BUTTON_PRIMARY,
+    apply_text_fields,
+    button_style,
+    text_area_background,
+)
 
 from . import UI_POINT_SIZE
 
@@ -30,21 +35,20 @@ def button(text: str, style: str = BUTTON_STYLE) -> QPushButton:
     return made
 
 
-def field_background() -> QColor:
-    """A background a shade lighter than the theme's default input color.
-
-    Computed from the live application palette (rather than a fixed hex) so it
-    lightens relative to whatever the desktop theme's own input background is,
-    instead of assuming a light or a dark theme. Queried lazily, when a window is
-    built rather than at import time, since no theme is attached to the palette until
-    QApplication exists.
+def style_fields(*fields: QLineEdit) -> None:
+    """Give single-line fields windowchrome's shared look (README §15) at this app's
+    text size, which is set outright because a field with a stylesheet stops inheriting
+    the size set on its window.
     """
-    base = QApplication.palette().color(QPalette.ColorRole.Base)
-    return base.lighter(130)
+    apply_text_fields(*fields)
+    for field in fields:
+        font = field.font()
+        font.setPointSize(UI_POINT_SIZE)
+        field.setFont(font)
 
 
 def field_border() -> str:
-    """A border that contrasts with the field's own background, whichever way that
+    """The lists' border, which contrasts with their own background, whichever way that
     has to go. Setting any QSS on a widget opts it out of the style's native border
     too, so this is drawn explicitly rather than left to the theme.
 
@@ -57,7 +61,7 @@ def field_border() -> str:
     component is zero and *neither* direction moves, so the last resort is a fixed
     gray.
     """
-    background = field_background()
+    background = text_area_background()
     lightened = background.lighter(140)
     if lightened != background:
         return lightened.name()
@@ -67,20 +71,19 @@ def field_border() -> str:
     return "#2e2e2e"
 
 
-def field_style(widget: str) -> str:
-    """The stylesheet for a text field or list, named by its Qt class.
+def list_style(widget: str) -> str:
+    """The stylesheet for a list, named by its Qt class. Its background is the one
+    windowchrome gives a multi-line text field.
 
     The font size is part of it, because a widget with a stylesheet stops inheriting
     the size set on its window. The focused widget is outlined in the theme's
     highlight color, since the explicit border replaces the theme's own focus ring.
     """
     focus = QApplication.palette().color(QPalette.ColorRole.Highlight).name()
-    style = (
+    return (
         f"{widget} {{ font-size: {UI_POINT_SIZE}pt;"
-        f" background-color: {field_background().name()};"
+        f" background-color: {text_area_background().name()};"
         f" border: 1px solid {field_border()}; }}"
         f" {widget}:focus {{ border-color: {focus}; }}"
+        f" {widget}::item {{ padding: 4px 6px; }}"
     )
-    if widget == "QLineEdit":
-        return f"{style} QLineEdit {{ padding: 6px 8px; }}"
-    return f"{style} {widget}::item {{ padding: 4px 6px; }}"

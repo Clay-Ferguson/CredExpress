@@ -23,10 +23,10 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from windowchrome import apply_buttons, apply_frame, apply_scrollbars
+from windowchrome import apply_buttons, apply_frame, apply_scrollbars, text_area_background
 
 from . import UI_POINT_SIZE
-from .style import BUTTON_STYLE, SCROLLBAR_HANDLE, field_background, field_style
+from .style import BUTTON_STYLE, SCROLLBAR_HANDLE, list_style
 
 Button = QMessageBox.StandardButton
 
@@ -100,9 +100,9 @@ def listing(parent: QWidget | None, title: str, text: str, items: Sequence[str])
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(True)
     names = QListWidget()
-    names.setStyleSheet(field_style("QListWidget"))
+    names.setStyleSheet(list_style("QListWidget"))
     names.addItems(items)
-    apply_scrollbars(names, field_background(), SCROLLBAR_HANDLE)
+    apply_scrollbars(names, text_area_background(), SCROLLBAR_HANDLE)
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
     buttons.setStyleSheet(BUTTON_STYLE)
     buttons.accepted.connect(dialog.accept)

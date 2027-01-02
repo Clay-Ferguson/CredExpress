@@ -33,11 +33,11 @@ from PyQt6.QtWidgets import (
     QTextEdit,
     QWidget,
 )
-from windowchrome import apply_scrollbars
+from windowchrome import apply_scrollbars, text_area_background, text_field_style
 
 from . import input_method
 from .clipboard import SecretClipboard, SecretText
-from .style import SCROLLBAR_HANDLE, field_background, field_border, field_style
+from .style import SCROLLBAR_HANDLE, style_fields
 
 # Larger than the buttons around it: monospace faces read a shade smaller than a
 # proportional one at the same point size.
@@ -74,15 +74,16 @@ class SecretEdit(QPlainTextEdit):
         font.setPointSize(TEXT_POINT_SIZE)
         self.setFont(font)
         palette = QApplication.palette()
+        # windowchrome's shared field look (README §15).
         # The selection colors are spelled out so that the current match stays easy to
         # see while the Find field has focus, when a theme would fade them.
         self.setStyleSheet(
-            f"QPlainTextEdit {{ background-color: {field_background().name()};"
-            f" border: 1px solid {field_border()};"
+            f"{text_field_style()}\n"
+            f"QPlainTextEdit {{"
             f" selection-background-color: {palette.color(QPalette.ColorRole.Highlight).name()};"
             f" selection-color: {palette.color(QPalette.ColorRole.HighlightedText).name()}; }}"
         )
-        apply_scrollbars(self, field_background(), SCROLLBAR_HANDLE)
+        apply_scrollbars(self, text_area_background(), SCROLLBAR_HANDLE)
         self._row_color = palette.color(QPalette.ColorRole.Highlight)
         self._row_color.setAlpha(75)
         # Qt repaints only around the cursor when it moves, not the whole row.
@@ -265,7 +266,7 @@ class FindField(QLineEdit):
         self.setAccessibleName("Find")
         self.setPlaceholderText("Find")
         self.setInputMethodHints(self.inputMethodHints() | input_method.SENSITIVE)
-        self.setStyleSheet(field_style("QLineEdit"))
+        style_fields(self)
         # Its Copy and Cut would copy ordinary text, and its Paste would get nothing.
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.setDragEnabled(False)
